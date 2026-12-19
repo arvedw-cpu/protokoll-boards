@@ -13,7 +13,9 @@ const GER = id => (ERN.GERAETE.find(g => g.id === id) || {}).name || id;
 
 ERN.laden();
 const S = () => ERN.S;
-const U = {auswahl:{}, weg:{}, mult:{}, datum:ERN.heute(), mahlzeit:null, edit:null, sterne:0};
+const U = {auswahl:{}, weg:{}, mult:{}, extra:{}, datum:ERN.heute(), mahlzeit:null, kueche:null, edit:null, sterne:0};
+// Gewählte Eiweiß-Extras; ohne Auswahl die vom letzten Mal.
+function extrasVon(r) { const ok = ERN.boosterFuer(r).map(x => x.b.id); return (U.extra[r.id] || r.letzteExtras || []).filter(id => ok.includes(id)); }
 
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2600); }
 
@@ -67,7 +69,7 @@ $('#zur').onclick = () => history.length > 1 ? history.back() : (location.hash =
 /* ---------- Jetzt: Was esse ich gerade? ---------- */
 function vJetzt() {
  titel('Was esse ich jetzt?');
- const L = S().lage, ger = ERN.verfuegbareGeraete(L);
+ const L = S().lage, ger = ERN.verfuegbareGeraete(L), rest = L.ort === 'restaurant';
  const mz = U.mahlzeit || ERN.mahlzeitJetzt();
  const z = ERN.ziele(), sum = ERN.tagSumme(ERN.heute());
  const treffer = ERN.passendeWege(L, mz);
@@ -75,14 +77,27 @@ function vJetzt() {
  $('#main').innerHTML = `
  <div class="karte lage">
   <h3>Wo bist du?</h3>${chips('ort', ERN.ORTE, L.ort)}
-  <h3>Wie viel Zeit hast du?</h3>${chips('zeit', ERN.ZEITEN.map(t => ({id:String(t.m), name:t.name})), String(L.zeit))}
+  ${rest ? '' : `<h3>Wie viel Zeit hast du?</h3>${chips('zeit', ERN.ZEITEN.map(t => ({id:String(t.m), name:t.name})), String(L.zeit))}
   <h3>Was ist da? <button class="link klein" data-a="geraeteStd">${L.geraete ? 'Standard für ' + esc(ORT(L.ort).name) : ''}</button></h3>
   ${chips('geraet', ERN.GERAETE, ger, true)}
   <p class="mute klein" style="margin-top:6px">Besteck ist immer dabei.</p>
-  <h3>Mahlzeit</h3>${chips('mahlzeit', ERN.MAHLZEITEN, mz)}
+  <h3>Mahlzeit</h3>${chips('mahlzeit', ERN.MAHLZEITEN, mz)}`}
  </div>
- <p class="mute klein">Heute noch offen: <b>${r0(Math.max(0, restK))} kcal</b> und <b>${r0(Math.max(0, restP))} g Eiweiß</b>.</p>
- ${treffer.length ? treffer.map(t => trefferHtml(t)).join('') : `<div class="leer">Dafür passt gerade nichts.<br>Mehr Zeit wählen oder ein anderes Gerät antippen.</div>`}`;
+ <p class="mute klein">Heute noch offen: <b>${r0(Math.max(0, restK))} kcal</b> und <b>${r0(Math.max(0, restP))} g Eiweiß</b>${z.training.length ? ' · 🏋️ Trainingstag' : ''}.</p>
+ ${rest ? restaurantHtml() : treffer.length ? treffer.map(t => trefferHtml(t)).join('') : `<div class="leer">Dafür passt gerade nichts.<br>Mehr Zeit wählen oder ein anderes Gerät antippen.</div>`}`;
+}
+function restaurantHtml() {
+ const R = ERN_RESTAURANT, k = R.kuechen.find(x => x.id === U.kueche);
+ const favs = S().rezepte.filter(r => r.wege.some(w => (w.orte || []).includes('restaurant')));
+ const li = l => `<ul class="klein" style="margin:0;padding-left:20px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+ return `${favs.length ? `<h3>Deine Imbiss-Favoriten</h3>${favs.map(r => trefferHtml({rezept:r, weg:r.wege.find(w => w.orte.includes('restaurant'))})).join('')}` : ''}
+ <div class="karte"><h2>Welche Küche?</h2>${chips('kueche', R.kuechen, U.kueche)}</div>
+ ${k ? `<div class="karte"><h2>${k.icon} Gute Wahl</h2>
+  ${k.gut.map((g, i) => `<div class="eintrag"><div class="t">${esc(g.name)}<small>ca. ${g.kcal} kcal · ${g.p} g Eiweiß${g.zz ? ' · ⚠️ meist mit Zucker' : ''}</small></div><button class="klein" data-a="restEintragen" data-k="${k.id}" data-v="${i}">Eintragen</button></div>`).join('')}
+  <h3>✅ So bestellen</h3>${li(k.tricks)}<h3>⛔ Vorsicht</h3>${li(k.meiden)}</div>` : ''}
+ <div class="karte"><h2>Die 7 Regeln fürs Auswärtsessen</h2>${R.regeln.map(([i, t, x]) => `<p><b>${i} ${esc(t)}</b><br><span class="klein">${esc(x)}</span></p>`).join('')}
+  <h3>Einfach fragen</h3><p class="klein">${R.saetze.map(x => '„' + esc(x) + '“').join('<br>')}</p></div>
+ <button style="width:100%" data-a="freiDlg">＋ Etwas anderes eintragen (geschätzt)</button>`;
 }
 function trefferHtml({rezept:r, weg:w}) {
  const nw = ERN.naehrwerte(r), offen = r.merkzettel.filter(n => n.offen).length, s = schnitt(r);
@@ -116,11 +131,11 @@ function vRezept(id, wegId) {
  titel(r.name);
  $('#kopf').innerHTML = `<button class="klein" data-a="rezeptMenue" data-id="${esc(r.id)}" aria-label="Mehr">•••</button>`;
  if (wegId && U.wegQuelle !== location.hash) { U.weg[r.id] = wegId; U.wegQuelle = location.hash; }
- const aus = ERN.auswahlVon(r, U.auswahl[r.id]);
+ const aus = ERN.auswahlVon(r, U.auswahl[r.id]), ex = extrasVon(r);
  const w = r.wege.find(x => x.id === U.weg[r.id]) || r.wege[0];
  const n = U.mult[r.id + ':' + (w && w.id)] || (w && w.mal) || r.portionen;
  const faktor = n / r.portionen;
- const nw = ERN.naehrwerte(r, aus);
+ const nw = ERN.naehrwerte(r, aus, ex);
  const offen = r.merkzettel.filter(x => x.offen);
  const planB = r.planB && ERN.rezept(r.planB);
  $('#main').className = 'mitaktion';
@@ -135,7 +150,8 @@ function vRezept(id, wegId) {
    <button class="klein" data-a="standard" data-id="${esc(r.id)}">Standard</button><button class="klein pri" data-a="ueberrasch" data-id="${esc(r.id)}">🎲 Überrasch mich</button></div>
    ${r.bausteine.filter(b => b.optionen.length > 1).map(b => `<div class="bst"><small>${esc(b.name)}</small>
    <div class="chips">${b.optionen.map(o => `<button class="chip" data-a="option" data-id="${esc(r.id)}" data-b="${esc(b.id)}" data-v="${esc(o.id)}" aria-pressed="${aus[b.id] === o.id}">${esc(o.name)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
- <div class="karte"><h2>Nährwerte je Portion</h2>${nwKacheln(nw)}${zuckerBox(ERN.zuckerHinweise(r, aus))}</div>
+ <div class="karte"><h2>Nährwerte je Portion</h2>${nwKacheln(nw)}${zuckerBox(ERN.zuckerHinweise(r, aus, ex))}</div>
+ ${eiweissKarte(r, aus, ex, nw)}
  ${w ? `<div class="karte"><h2>Zubereitung</h2>
    ${r.wege.length > 1 ? `<div class="chips" style="margin-bottom:10px">${r.wege.map(x => `<button class="chip" data-a="weg" data-id="${esc(r.id)}" data-v="${esc(x.id)}" aria-pressed="${x.id === w.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
    <div class="meta mute klein zeile"><span>⏱ ${w.zeit} min${w.aktiv && w.aktiv < w.zeit ? ` (davon ${w.aktiv} min Arbeit)` : ''}</span>
@@ -146,10 +162,21 @@ function vRezept(id, wegId) {
    <ol class="schritte">${w.schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>` : ''}
  <div class="karte"><div class="zeile" style="margin-bottom:6px"><h2 class="weit" style="margin:0">Zutaten</h2>
    <span class="mute klein">für</span><select data-a="mult" data-id="${esc(r.id)}" data-w="${esc(w ? w.id : '')}" style="width:auto">${[1,2,3,4,5,6].map(i => `<option value="${i}" ${i === n ? 'selected' : ''}>${i} ${i === 1 ? 'Portion' : 'Portionen'}</option>`).join('')}</select></div>
-   <ul class="zut">${ERN.zutatenListe(r, aus).map(e => { const z = ERN.zutat(e.z);
-    return `<li><span class="m">${mengeText(e, faktor)}</span><span>${esc(z ? z.name : e.z)}${e.t ? ` <span class="mute">(${esc(e.t)})</span>` : ''}${z && z.zz ? ` <span class="badge warn">${z.zz === 'ja' ? 'Zucker' : 'prüfen'}</span>` : ''}</span></li>`; }).join('')}</ul></div>
+   <ul class="zut">${ERN.zutatenListe(r, aus, ex).map(e => { const z = ERN.zutat(e.z);
+    return `<li><span class="m">${mengeText(e, faktor)}</span><span>${esc(z ? z.name : e.z)}${e.t ? ` <span class="mute">(${esc(e.t)})</span>` : ''}${e.extra ? ' <span class="badge">💪 Extra</span>' : ''}${z && z.zz ? ` <span class="badge warn">${z.zz === 'ja' ? 'Zucker' : 'prüfen'}</span>` : ''}</span></li>`; }).join('')}</ul></div>
  ${r.merkzettel.some(x => !x.offen) ? `<details class="karte"><summary>Erledigte Notizen (${r.merkzettel.filter(x => !x.offen).length})</summary>${r.merkzettel.filter(x => !x.offen).map(x => `<p class="klein" style="margin-top:8px">✓ ${esc(x.text)} <span class="mute">– ${new Date(x.datum).toLocaleDateString('de-DE')}</span></p>`).join('')}</details>` : ''}
  <div class="aktion"><button data-a="notizDlg" data-id="${esc(r.id)}">📝 Notiz</button><button class="pri" data-a="gegessenDlg" data-id="${esc(r.id)}">✓ Gegessen</button></div>`;
+}
+
+function eiweissKarte(r, aus, ex, nw) {
+ if (r.mahlzeit === 'snack') return '';
+ const z = ERN.ziele(), ziel = z.proMahlzeit, fehlt = ziel - nw.p;
+ const tausch = ERN.tauschVorschlaege(r, aus), bl = ERN.boosterFuer(r);
+ return `<div class="karte"><h2>💪 Eiweiß aufstocken</h2>
+  <p class="klein">Ziel je Mahlzeit: <b>ca. ${ziel} g</b> (${z.p} g am Tag auf ${S().profil.mahlzeiten} Mahlzeiten, ohne Snack). Diese Portion: <b>${r0(nw.p)} g</b>${fehlt > 3 ? ` – es fehlen noch <b>${r0(fehlt)} g</b>.` : ' ✓'}</p>
+  ${tausch.length ? `<h3>Tauschen</h3><div class="chips">${tausch.map(t => `<button class="chip" data-a="option" data-id="${esc(r.id)}" data-b="${esc(t.baustein.id)}" data-v="${esc(t.option.id)}" aria-pressed="false">→ ${esc(t.option.name)} (+${r0(t.plus)} g)</button>`).join('')}</div>` : ''}
+  ${bl.length ? `<h3>${r.gekauft ? 'Dazukaufen' : 'Dazugeben'}</h3><div class="chips">${bl.map(x => `<button class="chip" data-a="extra" data-id="${esc(r.id)}" data-v="${esc(x.b.id)}" aria-pressed="${ex.includes(x.b.id)}">${esc(x.b.name)} · +${r0(x.nw.p)} g</button>`).join('')}</div>
+  <p class="mute klein" style="margin-top:6px">Angetippte Extras zählen bei Nährwerten, Zutaten und „Gegessen“ mit und sind beim nächsten Mal wieder ausgewählt.</p>` : ''}</div>`;
 }
 
 /* ---------- Dialoge ---------- */
@@ -162,16 +189,16 @@ function dialog(html, onSubmit) {
  d.showModal();
 }
 function gegessenDlg(r) {
- const aus = ERN.auswahlVon(r, U.auswahl[r.id]);
+ const aus = ERN.auswahlVon(r, U.auswahl[r.id]), ex = extrasVon(r), vt = ERN.variantenText(r, aus, ex);
  dialog(`<h2>Gegessen: ${esc(r.name)}</h2>
-  ${ERN.variantenText(r, aus) ? `<p class="mute klein">${esc(ERN.variantenText(r, aus))}</p>` : ''}
+  ${vt ? `<p class="mute klein">${esc(vt)}</p>` : ''}
   <div class="grid3"><label>Tag<input type="date" name="d" value="${ERN.heute()}"></label>
   <label>Mahlzeit<select name="mz">${ERN.MAHLZEITEN.map(m => `<option value="${m.id}" ${m.id === r.mahlzeit ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
   <label>Portionen<select name="p">${[0.5,1,1.5,2].map(x => `<option value="${x}" ${x === 1 ? 'selected' : ''}>${zahl(x)}</option>`).join('')}</select></label></div>
   <h3 style="margin:4px 0 0">Wie war's? (freiwillig)</h3>${sterneHtml(0)}
   <label>Was soll nächstes Mal besser werden?<textarea name="t" placeholder="z. B. weniger Currypaste, Zucchini kürzer garen, mehr Limette"></textarea></label>
   <div class="knoepfe"><button value="ab">Abbrechen</button><button class="pri">Eintragen</button></div>`, fd => {
-  ERN.gegessen(fd.get('d'), r, aus, U.weg[r.id] || (r.wege[0] && r.wege[0].id), fd.get('mz'), +fd.get('p'));
+  ERN.gegessen(fd.get('d'), r, aus, U.weg[r.id] || (r.wege[0] && r.wege[0].id), fd.get('mz'), +fd.get('p'), ex);
   if (U.sterne || (fd.get('t') || '').trim()) ERN.notiz(r, fd.get('t'), U.sterne);
   toast('Eingetragen.'); route();
  });
@@ -184,6 +211,16 @@ function notizDlg(r) {
   ERN.notiz(r, fd.get('t'), U.sterne); toast('Gemerkt.'); route();
  });
 }
+function restDlg(k, g) {
+ dialog(`<h2>${esc(g.name)}</h2><p class="mute klein">Geschätzt: ca. ${g.kcal} kcal und ${g.p} g Eiweiß für eine übliche Portion.</p>
+  <div class="grid2"><label>Portion<select name="f"><option value="0.75">eher klein</option><option value="1" selected>normal</option><option value="1.3">eher groß</option></select></label>
+  <label>Mahlzeit<select name="mz">${ERN.MAHLZEITEN.map(m => `<option value="${m.id}" ${m.id === ERN.mahlzeitJetzt() ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label></div>
+  <div class="knoepfe"><button value="ab">Abbrechen</button><button class="pri">Eintragen</button></div>`, fd => {
+  const f = +fd.get('f'), nw = {}; ERN.NW.forEach(x => nw[x] = (g[x] || 0) * f);
+  ERN.eintragen(ERN.heute(), {rezeptId:null, name:`${k.name}: ${g.name}`, mahlzeit:fd.get('mz'), nw, zz:g.zz ? ['restaurant'] : []});
+  toast('Eingetragen.'); route();
+ });
+}
 function freiDlg() {
  dialog(`<h2>Freier Eintrag</h2><p class="mute klein">Für alles ohne Rezept, z. B. Restaurant oder Kantine. Schätzen ist in Ordnung.</p>
   <label>Was?<input name="n" required placeholder="z. B. Gyros-Teller mit Salat"></label>
@@ -193,7 +230,7 @@ function freiDlg() {
   <label class="check"><input type="checkbox" name="zz"> enthielt zugesetzten Zucker</label>
   <div class="knoepfe"><button value="ab">Abbrechen</button><button class="pri">Eintragen</button></div>`, fd => {
   const nw = {}; ERN.NW.forEach(k => nw[k] = +(fd.get(k) || 0));
-  ERN.eintragen(U.datum, {rezeptId:null, name:fd.get('n'), mahlzeit:fd.get('mz'), nw, zz:fd.get('zz') ? ['frei'] : []});
+  ERN.eintragen(location.hash.startsWith('#/heute') ? U.datum : ERN.heute(), {rezeptId:null, name:fd.get('n'), mahlzeit:fd.get('mz'), nw, zz:fd.get('zz') ? ['frei'] : []});
   route();
  });
 }
@@ -201,14 +238,21 @@ function freiDlg() {
 /* ---------- Heute ---------- */
 function vHeute() {
  titel('Tagesbilanz');
- const d = U.datum, z = ERN.ziele(), s = ERN.tagSumme(d), l = ERN.tag(d);
+ const d = U.datum, z = ERN.ziele(d), s = ERN.tagSumme(d), l = ERN.tag(d);
  const balken = (name, v, g, einheit, mehrGut) => `<div class="balken ${!mehrGut && v > g * 1.05 ? 'ueber' : ''}"><div class="k"><span>${name}</span><span><b>${r0(v)}</b> / ${r0(g)} ${einheit}</span></div><div class="s"><i style="width:${Math.min(100, v / g * 100)}%"></i></div></div>`;
  const zz = l.filter(e => e.zz && e.zz.length);
  const restP = z.p - s.p, restK = z.kcal - s.kcal;
  let tipp = '';
- if (l.length && restP > 15) {
-  const snacks = S().rezepte.filter(r => r.mahlzeit === 'snack').map(r => ({r, nw:ERN.naehrwerte(r)})).filter(x => x.nw.kcal <= Math.max(restK, 150) + 50).sort((a, b) => b.nw.p / b.nw.kcal - a.nw.p / a.nw.kcal).slice(0, 3);
-  tipp = `<div class="hinweis">💪 Es fehlen noch <b>${r0(restP)} g Eiweiß</b>${snacks.length ? '. Passt noch: ' + snacks.map(x => `<a href="#/r/${encodeURIComponent(x.r.id)}">${esc(x.r.name)}</a> (${r0(x.nw.p)} g)`).join(', ') : ''}.</div>`;
+ if (l.length && restP > 10) {
+  const offen = d === ERN.heute() ? ['fruehstueck','mittag','abend'].filter(m => !l.some(e => e.mahlzeit === m)) : [];
+  if (offen.length) {
+   const bl = ERN.boosterFuer({mahlzeit:offen[0]}).slice(0, 3);
+   tipp = `<div class="hinweis">💪 Noch <b>${r0(restP)} g Eiweiß</b> offen – etwa ${r0(restP / offen.length)} g je restlicher Mahlzeit (${offen.map(MZ).join(', ')}).
+    Fürs ${esc(MZ(offen[0]))} z. B.: ${bl.map(x => `${esc(x.b.name)} (+${r0(x.nw.p)} g)`).join(', ')}. Im Rezept unter „Eiweiß aufstocken“ antippen.</div>`;
+  } else {
+   const snacks = S().rezepte.filter(r => r.mahlzeit === 'snack').map(r => ({r, nw:ERN.naehrwerte(r)})).filter(x => x.nw.kcal <= Math.max(restK, 150) + 50).sort((a, b) => b.nw.p / b.nw.kcal - a.nw.p / a.nw.kcal).slice(0, 2);
+   tipp = `<div class="hinweis">💪 Heute fehlen noch <b>${r0(restP)} g Eiweiß</b>. Morgen beim Mittag- oder Abendessen gleich aufstocken${snacks.length ? '; wenn es heute noch sein soll: ' + snacks.map(x => `<a href="#/r/${encodeURIComponent(x.r.id)}">${esc(x.r.name)}</a> (${r0(x.nw.p)} g)`).join(', ') : ''}.</div>`;
+  }
  }
  const tage = [...Array(7)].map((_, i) => ERN.heute(new Date(new Date(d + 'T12:00').getTime() - i * 864e5)));
  const sich = S().gesichert, aend = S().geaendert;
@@ -216,6 +260,7 @@ function vHeute() {
  $('#main').innerHTML = `
  ${mahnen ? `<div class="hinweis zeile"><span class="weit">💾 ${sich ? 'Letzte Sicherung: ' + new Date(sich).toLocaleDateString('de-DE') : 'Noch keine Sicherung.'}</span><button class="klein" data-a="sichern">Jetzt sichern</button></div>` : ''}
  <div class="zeile" style="margin:6px 0 10px"><button class="klein" data-a="tag" data-v="-1" aria-label="Tag zurück">◀</button><h2 class="weit" style="margin:0;text-align:center">${datumText(d)}</h2><button class="klein" data-a="tag" data-v="1" aria-label="Tag vor" ${d >= ERN.heute() ? 'disabled' : ''}>▶</button></div>
+ ${z.training.length ? `<div class="hinweis gut">🏋️ Trainingstag: ${z.training.map(t => esc(t.name) + ' (+' + t.kcal + ' kcal)').join(', ')} – heute ist mehr drin, vor allem Kohlenhydrate rund ums Training.</div>` : ''}
  <div class="karte">
   ${balken('Kalorien', s.kcal, z.kcal, 'kcal')}${balken('Eiweiß', s.p, z.p, 'g')}${balken('Kohlenhydrate', s.kh, z.kh, 'g')}${balken('Fett', s.f, z.f, 'g')}${balken('Ballaststoffe (mind.)', s.bal, z.bal, 'g', true)}
   ${l.length ? (zz.length ? `<div class="hinweis">⚠️ Zugesetzter Zucker in: ${zz.map(e => esc(e.name)).join(', ')}</div>` : `<div class="hinweis gut">✓ Kein zugesetzter Zucker</div>`) : ''}
@@ -240,24 +285,42 @@ function vMehr() {
   <div class="grid3"><label>Alter<input data-p="alter" type="number" inputmode="numeric" value="${p.alter}"></label>
   <label>Gewicht kg<input data-p="gewicht" type="number" inputmode="decimal" step="0.1" value="${p.gewicht}"></label>
   <label>Größe cm<input data-p="groesse" type="number" inputmode="numeric" value="${p.groesse}"></label></div>
-  <div class="grid2" style="margin-top:8px"><label>Geschlecht<select data-p="geschlecht"><option value="m" ${p.geschlecht === 'm' ? 'selected' : ''}>männlich</option><option value="w" ${p.geschlecht === 'w' ? 'selected' : ''}>weiblich</option></select></label>
-  <label>Bewegung<select data-p="aktivitaet">${opt(ERN.AKTIVITAET.map(a => [a.f, a.name]), p.aktivitaet)}</select></label>
+  <div class="grid1" style="margin-top:8px"><label>Geschlecht<select data-p="geschlecht"><option value="m" ${p.geschlecht === 'm' ? 'selected' : ''}>männlich</option><option value="w" ${p.geschlecht === 'w' ? 'selected' : ''}>weiblich</option></select></label>
+  <label>Alltag (ohne Sport)<select data-p="alltag">${opt(ERN.ALLTAG.map(a => [a.f, a.name]), p.alltag)}</select></label>
   <label>Defizit pro Tag<select data-p="defizit">${opt([[0,'0 – Gewicht halten'],[250,'250 kcal – sanft'],[400,'400 kcal – moderat'],[500,'500 kcal – zügig']], p.defizit)}</select></label>
-  <label>Eiweiß pro kg<select data-p="eiweissProKg">${opt([[1.6,'1,6 g'],[1.8,'1,8 g'],[2.0,'2,0 g – Muskelaufbau'],[2.2,'2,2 g']], p.eiweissProKg)}</select></label></div>
+  <label>Eiweiß pro kg<select data-p="eiweissProKg">${opt([[1.6,'1,6 g'],[1.8,'1,8 g'],[2.0,'2,0 g – Muskelaufbau'],[2.2,'2,2 g']], p.eiweissProKg)}</select></label>
+  <label>Eiweiß verteilen auf<select data-p="mahlzeiten">${opt([[3,'3 Mahlzeiten (ohne Snack)'],[4,'3 Mahlzeiten + 1 Snack']], p.mahlzeiten)}</select></label></div>
  </div>
+ <div class="karte"><h2>Training</h2><p class="mute klein">Mit Wochentag: An diesem Tag gibt es mehr Kalorien. Ohne festen Tag: Der Verbrauch wird auf die Woche verteilt.</p>
+  ${p.training.map((t, i) => `<div class="ed-box"><div class="zeile"><input class="weit" data-tr="${i}.name" value="${esc(t.name)}"><button class="klein danger" data-a="trDel" data-v="${i}" aria-label="Training löschen">✕</button></div>
+   <div class="chips" style="margin-top:8px">${[1,2,3,4,5,6,0].map(d => `<button class="chip" data-a="trTag" data-i="${i}" data-v="${d}" aria-pressed="${(t.tage || []).includes(d)}">${ERN.WOCHENTAGE[d]}</button>`).join('')}</div>
+   <div class="${(t.tage || []).length ? 'grid2' : 'grid3'}" style="margin-top:8px">${(t.tage || []).length ? '' : `<label>Mal pro Woche<input data-tr="${i}.proWoche" type="number" inputmode="numeric" value="${t.proWoche || 0}"></label>`}
+   <label>Minuten<input data-tr="${i}.min" type="number" inputmode="numeric" value="${t.min}"></label>
+   <label>Intensität<select data-tr="${i}.met">${ERN.INTENSITAET.map(x => `<option value="${x.met}" ${+t.met === x.met ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label></div>
+   <p class="mute klein" style="margin:6px 0 0">≈ ${ERN.trainingKcal(t, p.gewicht)} kcal Mehrverbrauch je Einheit</p></div>`).join('')}
+  <button class="klein" data-a="trPlus">＋ Training</button></div>
  <div class="karte"><h2>Dein Tagesziel</h2>
   <div class="nw"><div><b>${z.kcal}</b><small>kcal</small></div><div><b>${z.p} g</b><small>Eiweiß</small></div><div><b>${z.kh} g</b><small>Kohlenhydrate</small></div>
   <div><b>${z.f} g</b><small>Fett</small></div><div><b>≥ ${z.bal} g</b><small>Ballaststoffe</small></div><div><b>0 g</b><small>zugesetzter Zucker</small></div></div>
-  <p class="mute klein" style="margin-top:10px">Grundumsatz ${z.bmr} kcal (Mifflin-St Jeor), Verbrauch mit Bewegung etwa ${z.tdee} kcal, minus ${p.defizit} kcal Defizit.
+  ${tagesArten()}
+  <p class="mute klein" style="margin-top:10px">Grundumsatz ${z.bmr} kcal (Mifflin-St Jeor), mit Alltag ${z.alltag} kcal, dazu das Training, minus ${p.defizit} kcal Defizit.
   Viel Eiweiß schützt die Muskeln im Defizit und macht satt. Das sind Richtwerte – wenn du dauerhaft Hunger hast oder schlapp bist, das Defizit verkleinern.</p></div>
  <div class="karte"><h2>Geräte je Ort</h2><p class="mute klein">Was an welchem Ort normalerweise da ist. Auf „Jetzt“ kannst du es für den Moment ändern.</p>
-  ${ERN.ORTE.map(o => `<h3>${o.icon} ${esc(o.name)}</h3><div class="chips">${ERN.GERAETE.map(g => `<button class="chip" data-a="ortGeraet" data-o="${o.id}" data-v="${g.id}" aria-pressed="${(S().orte[o.id] || []).includes(g.id)}">${esc(g.name)}</button>`).join('')}</div>`).join('')}</div>
+  ${ERN.ORTE.filter(o => o.id !== 'restaurant').map(o => `<h3>${o.icon} ${esc(o.name)}</h3><div class="chips">${ERN.GERAETE.map(g => `<button class="chip" data-a="ortGeraet" data-o="${o.id}" data-v="${g.id}" aria-pressed="${(S().orte[o.id] || []).includes(g.id)}">${esc(g.name)}</button>`).join('')}</div>`).join('')}</div>
  <a class="treffer" href="#/zutaten"><b>🥕 Zutaten und Nährwerte</b><div class="meta"><span>${S().zutaten.length} Zutaten · eigene ergänzen, z. B. vom Etikett</span></div></a>
  <div class="karte"><h2>Sicherung</h2>
   <p class="mute klein">Alles bleibt auf diesem Gerät. Zum Übertragen aufs andere Gerät oder als Sicherung eine Datei speichern, am besten in iCloud Drive oder OneDrive, und dort wieder laden.
   ${S().gesichert ? '<br>Letzte Sicherung: ' + new Date(S().gesichert).toLocaleString('de-DE') : ''}</p>
   <div class="zeile"><button data-a="sichern">💾 Sicherung speichern</button><button data-a="laden">📂 Sicherung laden</button></div>
   <p style="margin-top:12px"><button class="link danger" data-a="reset">Alles zurücksetzen</button></p></div>`;
+}
+
+function tagesArten() {
+ const tage = [...Array(7)].map((_, i) => { const d = ERN.heute(new Date(Date.now() + i * 864e5)); return {d, z:ERN.ziele(d)}; });
+ const ruhe = tage.find(t => !t.z.training.length), tr = tage.find(t => t.z.training.length);
+ return `<div class="grid3" style="margin-top:8px">${ruhe ? `<div class="hinweis" style="margin:0"><b>${ruhe.z.kcal} kcal</b><br><span class="klein">Ruhetag</span></div>` : ''}
+  ${tr ? `<div class="hinweis gut" style="margin:0"><b>${tr.z.kcal} kcal</b><br><span class="klein">Trainingstag</span></div>` : ''}
+  <div class="hinweis" style="margin:0"><b>${tage[0].z.schnitt} kcal</b><br><span class="klein">Wochenschnitt</span></div></div>`;
 }
 
 /* ---------- Zutaten ---------- */
@@ -292,6 +355,7 @@ function vZutat(id) {
   if (fd.get('zz')) o.zz = fd.get('zz'); else delete o.zz;
   const en = fd.getAll('en'), eg = fd.getAll('eg'); o.e = {};
   en.forEach((n, i) => { n = n.trim(); if (n && +eg[i] > 0 && !['g','ml','nB'].includes(n)) o.e[n] = +eg[i]; });
+  o.eigen = true;
   if (neu) S().zutaten.push(o);
   ERN.speichern(); toast('Gespeichert.');
   if (U.edit && U.editZurueck) { const h = U.editZurueck; U.editZurueck = null; location.hash = h; } else history.back();
@@ -400,6 +464,12 @@ document.addEventListener('click', e => {
   case 'geraet': { const g = new Set(ERN.verfuegbareGeraete(L)); g.has(v) ? g.delete(v) : g.add(v); L.geraete = [...g]; ERN.speichern(); nochmal(); break; }
   case 'geraeteStd': L.geraete = null; ERN.speichern(); nochmal(); break;
   case 'mahlzeit': U.mahlzeit = v; nochmal(); break;
+  case 'kueche': U.kueche = U.kueche === v ? null : v; nochmal(); break;
+  case 'restEintragen': { const k = ERN_RESTAURANT.kuechen.find(x => x.id === b.dataset.k); restDlg(k, k.gut[+v]); break; }
+  case 'extra': { const l = extrasVon(r), i = l.indexOf(v); i < 0 ? l.push(v) : l.splice(i, 1); U.extra[r.id] = l; nochmal(); break; }
+  case 'trTag': { const t = S().profil.training[+b.dataset.i]; t.tage ||= []; const i = t.tage.indexOf(+v); i < 0 ? t.tage.push(+v) : t.tage.splice(i, 1); ERN.speichern(); nochmal(); break; }
+  case 'trPlus': S().profil.training.push({id:ERN.uid(), name:'Training', tage:[], proWoche:1, min:30, met:4.5}); ERN.speichern(); nochmal(); break;
+  case 'trDel': if (confirm('Dieses Training entfernen?')) { S().profil.training.splice(+v, 1); ERN.speichern(); nochmal(); } break;
   case 'option': U.auswahl[r.id] = {...ERN.auswahlVon(r, U.auswahl[r.id]), [b.dataset.b]:v}; nochmal(); break;
   case 'ueberrasch': U.auswahl[r.id] = ERN.ueberrasch(r, U.auswahl[r.id]); nochmal(); break;
   case 'standard': U.auswahl[r.id] = ERN.standardAuswahl(r); nochmal(); break;
@@ -458,6 +528,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
  const t = e.target;
  if (t.dataset.a === 'mult') { U.mult[t.dataset.id + ':' + t.dataset.w] = +t.value; const y = scrollY; route(); scrollTo(0, y); return; }
+ if (t.dataset.tr) { const [i, k] = t.dataset.tr.split('.'); S().profil.training[+i][k] = k === 'name' ? t.value : +t.value; ERN.speichern(); const y = scrollY; route(); scrollTo(0, y); return; }
  if (t.dataset.p && S().profil[t.dataset.p] !== undefined) {
   S().profil[t.dataset.p] = t.dataset.p === 'geschlecht' ? t.value : +t.value; ERN.speichern(); const y = scrollY; route(); scrollTo(0, y); return; }
  if (t.dataset.f && U.edit) {

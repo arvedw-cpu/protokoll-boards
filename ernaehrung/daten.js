@@ -6,7 +6,7 @@
    zu = Zucker (auch natürlicher, z. B. aus Obst). zz = zugesetzter Zucker: 'ja' oder 'pruefen'
    (oft zugesetzt, Etikett prüfen). e = Einheiten in Gramm (EL, TL, Stück …). ml zählt wie g. */
 const ERN_DATEN = {
-version: 1,
+version: 2,
 zutaten: [
  // Frühstück
  {id:'hafer_zart', name:'Haferflocken, zart', kcal:370, p:13.5, kh:58.7, f:7, bal:10, zu:0.7, e:{EL:8}},
@@ -74,9 +74,24 @@ zutaten: [
  {id:'gewuerze', name:'Gewürze (Kurkuma, Kreuzkümmel, Koriander, Chili …)', kcal:0, p:0, kh:0, f:0, bal:0, zu:0, e:{}},
  {id:'garnelen', name:'Garnelen (roh)', kcal:75, p:17, kh:0.2, f:0.8, bal:0, zu:0, e:{}},
  {id:'vollkornreis_roh', name:'Vollkornreis (roh gewogen)', kcal:355, p:7.5, kh:72.5, f:3.2, bal:3.6, zu:0.8, e:{}},
- // Fertigprodukt
- {id:'rewe_bowl', name:'REWE Bio Salat Süßkartoffel, Hummus, Brokkoli, Dinkel & Linsen', kcal:134, p:4.1, kh:11.8, f:6.9, bal:4.1, zu:3.6, zz:'ja',
-  info:'Laut Etikett je 100 g. Enthält Reissirup (zugesetzter Zucker).', e:{Packung:300}},
+ // Bibimbap
+ {id:'reis_roh', name:'Reis, weiß (roh gewogen)', kcal:350, p:7, kh:78, f:0.6, bal:1.4, zu:0.1, e:{}},
+ {id:'rinderhack', name:'Rinderhack, mager (5 % Fett)', kcal:120, p:21, kh:0, f:4.5, bal:0, zu:0, e:{}},
+ {id:'rind_huefte', name:'Rinderhüfte / Hüftsteak', kcal:114, p:22, kh:0, f:3, bal:0, zu:0, e:{}},
+ {id:'sojasprossen', name:'Sojasprossen (Mungbohnensprossen)', kcal:30, p:3, kh:4, f:0.2, bal:1.8, zu:4, e:{}},
+ {id:'kimchi', name:'Kimchi', kcal:20, p:1.1, kh:2.4, f:0.5, bal:1.6, zu:1.1, zz:'pruefen', e:{EL:20}},
+ {id:'sesamoel', name:'Sesamöl, geröstet', kcal:900, p:0, kh:0, f:100, bal:0, zu:0, e:{TL:4, EL:10}},
+ {id:'sojasauce', name:'Sojasauce (natürlich gebraut)', kcal:60, p:8, kh:5, f:0.1, bal:0.8, zu:1, zz:'pruefen', e:{EL:15, TL:5}},
+ {id:'gochujang', name:'Gochujang (koreanische Chilipaste)', kcal:220, p:4.5, kh:45, f:1.5, bal:2, zu:22, zz:'ja', e:{EL:20, TL:7}},
+ {id:'thunfisch', name:'Thunfisch natur (Dose, abgetropft)', kcal:116, p:26, kh:0, f:1, bal:0, zu:0, e:{Dose:130}},
+ {id:'putenaufschnitt', name:'Puten- oder Hähnchenbrust-Aufschnitt', kcal:105, p:21, kh:1, f:2, bal:0, zu:1, zz:'pruefen', e:{Packung:100}},
+ // Fertigprodukte
+ {id:'rewe_bowl', name:'Foodmaker Bio Bowl Buddha Sweet Potato (REWE)', kcal:134, p:4.1, kh:11.8, f:6.9, bal:4.1, zu:3.6, zz:'ja',
+  info:'Laut Etikett je 100 g, Packung 360 g. Enthält Reissirup (zugesetzter Zucker).', e:{Packung:360}},
+ {id:'japan_bowl', name:'REWE to go Japan Style Bowl (Reis, Edamame, Wakame)', kcal:150, p:6.5, kh:19, f:5, bal:2.5, zu:3.5, zz:'pruefen',
+  info:'SCHÄTZUNG – bitte die Werte vom Etikett eintragen (Packung 360 g). Sushi-Reis und Dressing sind in solchen Bowls meist gezuckert.', e:{Packung:360}},
+ {id:'bibimbap_imbiss', name:'Bibimbap vom Snackstand (ohne Sauce)', kcal:130, p:7, kh:16, f:4.5, bal:2, zu:2, zz:'pruefen',
+  info:'SCHÄTZUNG für eine Portion um 400 g ohne Chilisauce. Fleisch-Marinaden sind oft gesüßt.', e:{Portion:400}},
 ],
 
 rezepte: [
@@ -188,22 +203,50 @@ rezepte: [
  ],
 },
 {
- id:'rewe_bowl', name:'REWE Bio-Bowl (gekauft)', mahlzeit:'mittag', portionen:1, gekauft:true,
- beschreibung:'Plan B, wenn keine Zeit zum Vorbereiten war. Hat wenig Eiweiß (ca. 12 g) – am besten etwas Eiweiß dazukaufen.',
- basis:[ {z:'rewe_bowl', m:1, u:'Packung'} ],
+ id:'rewe_bowl', name:'Foodmaker Buddha Bowl Süßkartoffel (REWE, gekauft)', mahlzeit:'mittag', portionen:1, gekauft:true,
+ beschreibung:'Plan B, wenn keine Zeit zum Vorbereiten war. 360 g, aber nur ca. 15 g Eiweiß – unten „Eiweiß aufstocken“ nutzen.',
+ basis:[ {z:'rewe_bowl', m:1, u:'Packung'} ], bausteine:[],
+ wege:[
+  {id:'kaufen', name:'Bei REWE kaufen', geraete:[], orte:['buero','unterwegs','draussen','zuhause'], zeit:5, aktiv:5, schritte:[
+   'Im Kühlregal die Foodmaker Bio Bowl „Buddha Sweet Potato“ (360 g) nehmen. Nicht jeder Markt führt sie.',
+   'Dazu eine Eiweißquelle ohne Zucker aus dem Kühlregal: Skyr natur, gekochte Eier, Hüttenkäse oder Putenbrust-Aufschnitt.',
+   'Die Bowl enthält laut Zutatenliste etwas Reissirup (zugesetzter Zucker, insgesamt ca. 3,6 g Zucker je 100 g).',
+  ]},
+ ],
+},
+{
+ id:'japan_bowl', name:'Japan Style Bowl (REWE to go, gekauft)', mahlzeit:'mittag', portionen:1, gekauft:true,
+ beschreibung:'Reis, Edamame und Wakame, 360 g. Nährwerte sind noch geschätzt – bitte vom Etikett übernehmen (Mehr → Zutaten).',
+ basis:[ {z:'japan_bowl', m:1, u:'Packung'} ], bausteine:[],
+ wege:[
+  {id:'kaufen', name:'Bei REWE kaufen', geraete:[], orte:['buero','unterwegs','draussen','zuhause'], zeit:5, aktiv:5, schritte:[
+   'Im Kühlregal die REWE to go „Japan Style Bowl“ (360 g) nehmen.',
+   'Sushi-Reis und Dressings sind meist gezuckert: Dressing nur zur Hälfte nehmen.',
+   'Eiweiß dazukaufen, z. B. Skyr oder gekochte Eier.',
+  ]},
+ ],
+},
+{
+ id:'bibimbap_imbiss', name:'Bibimbap vom Snackstand', mahlzeit:'mittag', portionen:1, gekauft:true,
+ beschreibung:'Vom Snackstand neben dem Büro. Werte sind geschätzt – mit „Notiz“ festhalten, was drin ist und wie groß die Portion war.',
+ basis:[ {z:'bibimbap_imbiss', m:1, u:'Portion'} ],
  bausteine:[
-  {id:'eiweiss', name:'Eiweiß dazukaufen', standard:'skyr', optionen:[
-   {id:'ohne', name:'Nichts dazu', zutaten:[]},
-   {id:'skyr', name:'Skyr natur (150 g)', zutaten:[{z:'skyr', m:150, u:'g'}]},
-   {id:'eier', name:'2 gekochte Eier', zutaten:[{z:'ei', m:2, u:'Stück'}]},
-   {id:'huettenkaese', name:'Hüttenkäse (200 g)', zutaten:[{z:'huettenkaese', m:1, u:'Becher'}]},
+  {id:'sauce', name:'Chilisauce (Gochujang)', standard:'wenig', optionen:[
+   {id:'normal', name:'Normal darüber', zutaten:[{z:'gochujang', m:2, u:'EL'}]},
+   {id:'wenig', name:'Extra und nur 1 TL', zutaten:[{z:'gochujang', m:1, u:'TL'}]},
+   {id:'ohne', name:'Ohne, nur Sojasauce', zutaten:[{z:'sojasauce', m:1, u:'EL'}]},
+  ]},
+  {id:'bestellen', name:'So bestellen', standard:'ei', optionen:[
+   {id:'normal', name:'Wie es kommt', zutaten:[]},
+   {id:'ei', name:'Mit extra Ei', zutaten:[{z:'ei', m:1, u:'Stück'}]},
+   {id:'doppelt', name:'Doppelt Fleisch oder Tofu', zutaten:[{z:'rinderhack', m:100, u:'g'}]},
   ]},
  ],
  wege:[
-  {id:'kaufen', name:'Bei REWE kaufen', geraete:[], orte:['buero','unterwegs','draussen','zuhause'], zeit:5, aktiv:5, schritte:[
-   'Im Kühlregal die Bio-Bowl „Salat mit Süßkartoffel, Hummus, Brokkoli, Dinkel und Linsen“ nehmen.',
-   'Dazu eine Eiweißquelle ohne Zucker: Skyr natur, gekochte Eier oder Hüttenkäse.',
-   'Die Bowl enthält laut Zutatenliste etwas Reissirup (zugesetzter Zucker, ca. 3,6 g Zucker je 100 g insgesamt).',
+  {id:'kaufen', name:'Am Snackstand holen', geraete:[], orte:['buero','restaurant'], zeit:10, aktiv:10, schritte:[
+   'Bibimbap bestellen, am besten mit extra Ei oder doppelt Fleisch bzw. Tofu.',
+   'Die Chilisauce (Gochujang) enthält viel Zucker: bitte extra geben lassen und nur einen Klecks nehmen.',
+   'Wenn möglich weniger Reis und mehr Gemüse.',
   ]},
  ],
 },
@@ -273,6 +316,54 @@ rezepte: [
  ],
 },
 {
+ id:'bibimbap', name:'Bibimbap-Bowl (selbst gemacht, ohne Zucker)', mahlzeit:'abend', portionen:2,
+ beschreibung:'Koreanische Reis-Bowl mit viel Gemüse, Spiegelei und Fleisch oder Tofu. Die Sauce ohne Zucker oder mit nur wenig Gochujang.',
+ basis:[ {z:'spinat', m:150, u:'g'}, {z:'karotte', m:1, u:'Stück'}, {z:'zucchini', m:0.5, u:'Stück'}, {z:'champignons', m:150, u:'g'},
+  {z:'sojasprossen', m:100, u:'g'}, {z:'gurke', m:0.25, u:'Stück'}, {z:'knoblauch', m:2, u:'Zehe'}, {z:'sesamoel', m:2, u:'TL'},
+  {z:'rapsoel', m:1, u:'EL'}, {z:'sesam_schwarz', m:2, u:'TL'}, {z:'kimchi', m:2, u:'EL', t:'optional'} ],
+ bausteine:[
+  {id:'eiweiss', name:'Eiweiß', standard:'rind', optionen:[
+   {id:'rind', name:'Mageres Rinderhack 250 g', zutaten:[{z:'rinderhack', m:250, u:'g'}]},
+   {id:'steak', name:'Hüftsteak in Streifen 250 g', zutaten:[{z:'rind_huefte', m:250, u:'g'}]},
+   {id:'haehnchen', name:'Hähnchenbrust 250 g', zutaten:[{z:'haehnchenbrust', m:250, u:'g'}]},
+   {id:'tofu', name:'Tofu natur 300 g', zutaten:[{z:'tofu', m:300, u:'g'}]},
+  ]},
+  {id:'ei', name:'Ei', standard:'zwei', optionen:[
+   {id:'zwei', name:'1 Spiegelei je Portion', zutaten:[{z:'ei', m:2, u:'Stück'}]},
+   {id:'vier', name:'2 Spiegeleier je Portion', zutaten:[{z:'ei', m:4, u:'Stück'}]},
+  ]},
+  {id:'reis', name:'Reis', standard:'vollkorn', optionen:[
+   {id:'vollkorn', name:'Vollkornreis (60 g roh je Portion)', zutaten:[{z:'vollkornreis_roh', m:120, u:'g'}]},
+   {id:'weiss', name:'Weißer Reis wie im Original (60 g roh)', zutaten:[{z:'reis_roh', m:120, u:'g'}]},
+   {id:'halb', name:'Halb Reis, halb Blumenkohlreis', zutaten:[{z:'vollkornreis_roh', m:60, u:'g'}, {z:'blumenkohl', m:250, u:'g'}]},
+  ]},
+  {id:'sauce', name:'Sauce', standard:'soja', optionen:[
+   {id:'soja', name:'Soja-Chili-Sauce ohne Zucker', zutaten:[{z:'sojasauce', m:2, u:'EL'}, {z:'zitronensaft', m:1, u:'EL'}, {z:'gewuerze', m:0, u:'nB', t:'Chiliflocken'}]},
+   {id:'gochujang', name:'Gochujang, wenig (1 TL je Portion)', zutaten:[{z:'gochujang', m:2, u:'TL'}, {z:'sojasauce', m:1, u:'EL'}]},
+  ]},
+ ],
+ wege:[
+  {id:'pfanne', name:'Pfanne + Topf', geraete:['herd'], orte:['zuhause'], zeit:40, aktiv:25, schritte:[
+   'Reis garen (Vollkornreis ca. 30–35 Min., weißer Reis ca. 15 Min.; im Schnellkochtopf deutlich schneller).',
+   'Gemüse vorbereiten: Möhre und Zucchini in Streifen, Champignons in Scheiben, Gurke in dünne Scheiben.',
+   'In der Pfanne nacheinander mit wenig Öl kurz anbraten: Möhre, Zucchini, Pilze, Sojasprossen – jeweils 2–3 Min., leicht salzen und beiseitelegen. Spinat mit Knoblauch zusammenfallen lassen.',
+   'Fleisch oder Tofu kräftig anbraten, mit Sojasauce und Knoblauch würzen.',
+   'Spiegeleier braten (Eigelb flüssig).',
+   'Reis in Schüsseln, Gemüse und Fleisch im Kreis darauf, Ei in die Mitte, Sesam und Sesamöl darüber. Sauce dazu, Kimchi als Beilage.',
+  ]},
+  {id:'thermomix', name:'Thermomix + Pfanne', geraete:['thermomix','herd'], orte:['zuhause'], zeit:40, aktiv:20, schritte:[
+   'Reis im Garkörbchen mit 1.000 g Wasser im Mixtopf garen (Vollkorn ca. 30 Min./100 °C/Stufe 4), Gemüsestreifen die letzten 12 Min. im Varoma mitdämpfen.',
+   'Währenddessen Fleisch oder Tofu und die Spiegeleier in der Pfanne braten.',
+   'Wie oben anrichten.',
+  ]},
+  {id:'box', name:'Meal-Prep-Box aufwärmen', geraete:['mikrowelle'], orte:['buero','zuhause'], zeit:5, aktiv:2, vorbereitet:true,
+   vorbereitung:'Bibimbap vom Vortag (Ei hart braten)', schritte:[
+   'Reis, Gemüse und Fleisch in einer Box, Gurke und Kimchi getrennt.',
+   '2–3 Min. bei 800 W erwärmen, dann Gurke, Kimchi und Sauce dazu.',
+  ]},
+ ],
+},
+{
  id:'snack_skyr', name:'Skyr mit Beeren', mahlzeit:'snack', portionen:1,
  beschreibung:'Schneller Eiweiß-Snack, wenn am Tag noch Eiweiß fehlt.',
  basis:[ {z:'skyr', m:200, u:'g'}, {z:'heidelbeeren', m:80, u:'g'} ], bausteine:[],
@@ -293,5 +384,22 @@ rezepte: [
  basis:[ {z:'magerquark', m:250, u:'g'}, {z:'apfel', m:0.5, u:'Stück'}, {z:'zimt', m:1, u:'TL'} ], bausteine:[],
  wege:[ {id:'los', name:'Anrühren', geraete:[], orte:['zuhause','buero'], zeit:3, aktiv:3, schritte:['Quark mit einem Schuss Wasser cremig rühren, Zimt dazu, Apfel klein schneiden und unterheben.']} ],
 },
+],
+
+/* Eiweiß aufstocken: Zugaben zu einer Mahlzeit, Mengen je Portion. kaufbar = gibt's fertig im Supermarkt. */
+booster: [
+ {id:'quark100', name:'+100 g Magerquark', mahlzeiten:['fruehstueck'], zutaten:[{z:'magerquark', m:100, u:'g'}], kaufbar:true},
+ {id:'quark2el', name:'+2 gehäufte EL Quark', mahlzeiten:['fruehstueck'], zutaten:[{z:'magerquark', m:2, u:'EL (sehr stark gehäuft)'}]},
+ {id:'skyr150', name:'+150 g Skyr', mahlzeiten:['fruehstueck','mittag'], zutaten:[{z:'skyr', m:150, u:'g'}], kaufbar:true},
+ {id:'eier2', name:'+2 Eier', mahlzeiten:['fruehstueck','mittag','abend'], zutaten:[{z:'ei', m:2, u:'Stück'}], kaufbar:true, hinweis:'gekocht, als Rührei oder Spiegelei'},
+ {id:'huette', name:'+Hüttenkäse (200 g)', mahlzeiten:['fruehstueck','mittag'], zutaten:[{z:'huettenkaese', m:1, u:'Becher'}], kaufbar:true},
+ {id:'haehnchen100', name:'+100 g Hähnchenbrust', mahlzeiten:['mittag','abend'], zutaten:[{z:'haehnchenbrust', m:100, u:'g'}]},
+ {id:'pute', name:'+Putenbrust-Aufschnitt (100 g)', mahlzeiten:['mittag'], zutaten:[{z:'putenaufschnitt', m:1, u:'Packung'}], kaufbar:true},
+ {id:'thunfisch', name:'+1 Dose Thunfisch natur', mahlzeiten:['mittag','abend'], zutaten:[{z:'thunfisch', m:1, u:'Dose'}], kaufbar:true},
+ {id:'edamame', name:'+80 g Edamame', mahlzeiten:['mittag','abend'], zutaten:[{z:'edamame', m:80, u:'g'}]},
+ {id:'skyrdip', name:'+Skyr-Dip (100 g)', mahlzeiten:['mittag','abend'], zutaten:[{z:'skyr', m:100, u:'g'}]},
+ {id:'tofu', name:'+100 g Räuchertofu', mahlzeiten:['mittag','abend'], zutaten:[{z:'raeuchertofu', m:100, u:'g'}]},
+ {id:'garnelen', name:'+100 g Garnelen', mahlzeiten:['abend'], zutaten:[{z:'garnelen', m:100, u:'g'}]},
+ {id:'linsen', name:'+100 g Linsen', mahlzeiten:['mittag','abend'], zutaten:[{z:'linsen_schwarz', m:100, u:'g'}]},
 ],
 };
