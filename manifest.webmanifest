@@ -1,7 +1,7 @@
 {
- "name": "Protokoll-Board mobil",
- "short_name": "Protokoll",
- "description": "Sicherungen des Protokoll-Boards (.board.json) auf dem Handy öffnen, bearbeiten und speichern.",
+ "name": "Protokoll-Boards",
+ "short_name": "Boards",
+ "description": "Protokoll-Board und Terminplan – am Desktop und auf dem Handy.",
  "lang": "de",
  "start_url": "./",
  "scope": "./",

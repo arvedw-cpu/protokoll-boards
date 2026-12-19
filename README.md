@@ -1,19 +1,33 @@
-# Protokoll-Board mobil
+# Protokoll-Boards
 
-Handy-Ansicht für Sicherungen des Protokoll-Boards (`.board.json`): Datei öffnen, Karten und Notizen bearbeiten, wieder speichern.
+Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansicht.
 
-**App:** https://arvedw-cpu.github.io/protokoll-mobil/
+**Start:** https://arvedw-cpu.github.io/protokoll-mobil/
+(Nach einer Umbenennung des Repositorys in `protokoll-boards` lautet die Adresse https://arvedw-cpu.github.io/protokoll-boards/.)
+
+| App | Desktop | Handy |
+|---|---|---|
+| Protokoll-Board | `protokoll/index.html` | `protokoll/mobil.html` |
+| Terminplan | `terminplan/index.html` | `terminplan/mobil.html` |
+
+`protokoll/` und `terminplan/` öffnen auf dem Handy automatisch die Handy-Ansicht. Mit `?desktop` (z. B. `protokoll/index.html?desktop`) bleibt die Desktop-Ansicht.
+
+## Aufbau: ein Kern je App
+- `protokoll/core.js`: Daten, Speicher, Erkennung von Owner und Termin, Hervorhebungen und Protokolltext. Beide Ansichten des Protokoll-Boards nutzen diese Datei.
+- `terminplan/core.js`: Datenmodell, Arbeitstage, Feiertage und Ferien, Farben und das Lesen der Aufgaben aus dem Protokoll-Board. Beide Ansichten des Terminplans nutzen diese Datei.
+
+Änderungen an diesen Regeln wirken deshalb am Desktop und auf dem Handy zugleich. Nur die Oberfläche ist je Ansicht eigen.
+
+## Daten
+- Alles bleibt im Browser des jeweiligen Geräts. Das Repository enthält nur Code.
+- Desktop- und Handy-Ansicht im selben Browser teilen sich die Daten.
+- Der Terminplan liest die Aufgaben direkt aus dem Protokoll-Board im selben Browser. Alternativ lädt er eine Sicherungsdatei des Boards (`.board.json`).
+- **Mac ↔ iPhone:** Auf dem einen Gerät sichern („Sicherung speichern“ bzw. „Exportieren“, am besten nach iCloud Drive). Auf dem anderen Gerät wieder laden („Sicherung laden“ bzw. „Importieren“).
 
 ## Auf dem iPhone installieren
-1. Link oben in **Safari** öffnen (Chrome geht ab iOS 16.4 auch).
-2. Teilen → **„Zum Home-Bildschirm“**.
+1. Die Startadresse in Safari öffnen (ab iOS 16.4 geht es auch mit Chrome).
+2. Teilen → **„Zum Home-Bildschirm“** wählen.
 3. Die App startet danach im Vollbild und funktioniert auch offline.
 
-## Arbeiten
-- **Datei öffnen …** → `.board.json` aus der Dateien-App / iCloud Drive wählen.
-- Karten antippen zum Bearbeiten; Notizen im Eingang als Karte in eine Rubrik einsortieren.
-- **Speichern** öffnet das Teilen-Menü → „In Dateien sichern“. Es entsteht `Name JJJJ-MM-TT.board.json`.
-- Am Rechner im Protokoll-Board über **„Sicherung laden …“** einlesen.
-
-Alles, was die Handy-Ansicht nicht anzeigt (frühere Protokolle, Teilnehmer, Spaltenanordnung …), bleibt unverändert in der Datei.
-Die Daten verlassen das Gerät nicht; dieses Repository enthält nur den Code der App.
+## Veröffentlichen (einmalig)
+Settings → Pages → Source: „Deploy from a branch“ → Branch `main`, Ordner `/ (root)`.
