@@ -110,22 +110,27 @@ function trefferHtml({rezept:r, weg:w}) {
   <b>${esc(r.name)}</b>
   <div class="meta"><span>${esc(w.name)}</span><span>⏱ ${w.zeit} min</span><span>${r0(nw.kcal)} kcal · ${r0(nw.p)} g Eiweiß</span>${s ? `<span>★ ${r1(s)}</span>` : ''}</div>
   <div class="meta">${w.vorbereitet ? `<span class="badge warn">📦 braucht Vorbereitung: ${esc(w.vorbereitung || 'vorher zubereiten')}</span>` : ''}
-   ${r.gekauft ? '<span class="badge">🛒 kaufen</span>' : ''}${offen ? `<span class="badge note">📝 ${offen} Merkzettel</span>` : ''}</div></a>`;
+   ${r.gekauft ? '<span class="badge">🛒 kaufen</span>' : ''}${ERN.istNeu(r) ? '<span class="badge">✨ Neu zum Ausprobieren</span>' : ''}${offen ? `<span class="badge note">📝 ${offen} Merkzettel</span>` : ''}</div></a>`;
 }
 
 /* ---------- Rezepte ---------- */
 function vRezepte() {
  titel('Rezepte');
  $('#kopf').innerHTML = `<button class="klein" data-a="neuesRezept">＋ Neu</button>`;
- $('#main').innerHTML = ERN.MAHLZEITEN.map(m => {
-  const l = S().rezepte.filter(r => r.mahlzeit === m.id);
+ const F = {alle:() => true, neu:ERN.istNeu, fav:r => (schnitt(r) || 0) >= 4, kaufen:r => r.gekauft};
+ const f = F[U.rFilter] ? U.rFilter : 'alle', anzNeu = S().rezepte.filter(F.neu).length;
+ $('#main').innerHTML = chips('rFilter', [{id:'alle', name:'Alle'}, {id:'neu', name:`✨ Neu (${anzNeu})`}, {id:'fav', name:'★ Lieblinge'}, {id:'kaufen', name:'🛒 Fertig kaufen'}], f)
+ + (f === 'neu' ? `<p class="mute klein">Noch nie gegessen. Sobald du ein Gericht als gegessen einträgst oder bewertest, wandert es zu deinen bekannten Rezepten. Der Wochenplan streut pro Woche bis zu ${ERN.neuProWoche()} neue Gerichte ein (einstellbar unter Mehr).</p>` : '')
+ + (f === 'fav' && !S().rezepte.some(F.fav) ? `<div class="leer">Noch keine Lieblinge – Gerichte mit 4 oder 5 Sternen erscheinen hier.</div>` : '')
+ + ERN.MAHLZEITEN.map(m => {
+  const l = S().rezepte.filter(r => r.mahlzeit === m.id && F[f](r));
   if (!l.length) return '';
   return `<h3>${esc(m.name)}</h3>` + l.map(r => {
    const nw = ERN.naehrwerte(r), s = schnitt(r), offen = r.merkzettel.filter(n => n.offen).length;
    const var_ = r.bausteine.reduce((n, b) => n * Math.max(1, b.optionen.length), 1);
    return `<a class="treffer" href="#/r/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b>
-    <div class="meta"><span>${r0(nw.kcal)} kcal · ${r0(nw.p)} g Eiweiß</span><span>${r.wege.length} ${r.wege.length === 1 ? 'Weg' : 'Wege'}</span>${var_ > 1 ? `<span>${var_} Varianten</span>` : ''}${s ? `<span>★ ${r1(s)}</span>` : ''}</div>
-    ${offen ? `<div class="meta"><span class="badge note">📝 ${offen} Merkzettel</span></div>` : ''}</a>`;
+    <div class="meta">${r.herkunft ? `<span>${esc(r.herkunft)}</span>` : ''}<span>${r0(nw.kcal)} kcal · ${r0(nw.p)} g Eiweiß</span><span>${r.wege.length} ${r.wege.length === 1 ? 'Weg' : 'Wege'}</span>${var_ > 1 ? `<span>${var_} Varianten</span>` : ''}${s ? `<span>★ ${r1(s)}</span>` : ''}</div>
+    ${offen || (ERN.istNeu(r)) ? `<div class="meta">${ERN.istNeu(r) ? '<span class="badge">✨ Neu</span>' : ''}${offen ? `<span class="badge note">📝 ${offen} Merkzettel</span>` : ''}</div>` : ''}</a>`;
   }).join('');
  }).join('');
 }
@@ -296,7 +301,8 @@ function vMehr() {
   <label>Alltag (ohne Sport)<select data-p="alltag">${opt(ERN.ALLTAG.map(a => [a.f, a.name]), p.alltag)}</select></label>
   <label>Defizit pro Tag<select data-p="defizit">${opt([[0,'0 – Gewicht halten'],[250,'250 kcal – sanft'],[400,'400 kcal – moderat'],[500,'500 kcal – zügig']], p.defizit)}</select></label>
   <label>Eiweiß pro kg<select data-p="eiweissProKg">${opt([[1.6,'1,6 g'],[1.8,'1,8 g'],[2.0,'2,0 g – Muskelaufbau'],[2.2,'2,2 g']], p.eiweissProKg)}</select></label>
-  <label>Eiweiß verteilen auf<select data-p="mahlzeiten">${opt([[3,'3 Mahlzeiten (ohne Snack)'],[4,'3 Mahlzeiten + 1 Snack']], p.mahlzeiten)}</select></label></div>
+  <label>Eiweiß verteilen auf<select data-p="mahlzeiten">${opt([[3,'3 Mahlzeiten (ohne Snack)'],[4,'3 Mahlzeiten + 1 Snack']], p.mahlzeiten)}</select></label>
+  <label>Neue Gerichte im Wochenplan<select data-p="neuProWoche">${opt([[0,'keine'],[1,'1 pro Woche'],[2,'2 pro Woche'],[3,'3 pro Woche'],[5,'5 pro Woche – viel Neues']], ERN.neuProWoche())}</select></label></div>
  </div>
  <div class="karte"><h2>Training</h2><p class="mute klein">Mit Wochentag: An diesem Tag gibt es mehr Kalorien. Ohne festen Tag: Der Verbrauch wird auf die Woche verteilt.</p>
   ${p.training.map((t, i) => `<div class="ed-box"><div class="zeile"><input class="weit" data-tr="${i}.name" value="${esc(t.name)}"><button class="klein danger" data-a="trDel" data-v="${i}" aria-label="Training löschen">✕</button></div>
@@ -784,6 +790,7 @@ document.addEventListener('click', e => {
    const z_ = b.dataset.ziel || 'freitext', feld = {sporttext:'sportText', zieltext:'zielText', freitext:'text'}[z_];
    b.textContent = '🎤 Ich höre zu …'; rec.onresult = ev => { U[feld] = (U[feld] ? U[feld].trim() + ', ' : '') + ev.results[0][0].transcript; $('#' + z_).value = U[feld]; ({sporttext:sportZeigen, zieltext:zielTestZeigen, freitext:schaetzungZeigen})[z_](); };
    rec.onend = () => { b.textContent = '🎤 Diktieren'; }; rec.onerror = () => toast('Diktieren ging nicht – das 🎤 auf der Tastatur funktioniert immer.'); rec.start(); break; }
+  case 'rFilter': U.rFilter = v; nochmal(); break;
   case 'kueche': U.kueche = U.kueche === v ? null : v; nochmal(); break;
   case 'restEintragen': { const k = ERN_RESTAURANT.kuechen.find(x => x.id === b.dataset.k); restDlg(k, k.gut[+v]); break; }
   case 'extra': { const l = extrasVon(r), i = l.indexOf(v); i < 0 ? l.push(v) : l.splice(i, 1); U.extra[r.id] = l; nochmal(); break; }
@@ -849,7 +856,7 @@ document.addEventListener('change', e => {
  const t = e.target;
  if (t.dataset.a === 'mult') { U.mult[t.dataset.id + ':' + t.dataset.w] = +t.value; const y = scrollY; route(); scrollTo(0, y); return; }
  if (t.dataset.tr) { const [i, k] = t.dataset.tr.split('.'); S().profil.training[+i][k] = k === 'name' ? t.value : +t.value; ERN.speichern(); const y = scrollY; route(); scrollTo(0, y); return; }
- if (t.dataset.p && S().profil[t.dataset.p] !== undefined) {
+ if (t.dataset.p && (S().profil[t.dataset.p] !== undefined || t.dataset.p === 'neuProWoche')) {
   S().profil[t.dataset.p] = t.dataset.p === 'geschlecht' ? t.value : +t.value; ERN.speichern(); const y = scrollY; route(); scrollTo(0, y); return; }
  if (t.dataset.f && U.edit) {
   // Zutat gewechselt: Einheit muss zur neuen Zutat passen, daher neu zeichnen.

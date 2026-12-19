@@ -184,7 +184,10 @@ function aufbauen() {
  // Eigene Rezepte: Name und ein paar Kurzformen, Nährwerte je Portion der zuletzt gewählten Variante.
  const kurz = {fruehstueck:['mein frühstück','mein müsli','haferflocken mit quark','quark mit haferflocken'], bowl:['meine bowl','selbstgemachte bowl','buddha bowl selbst gemacht'],
   rewe_bowl:['foodmaker','rewe bowl','rewe-bowl','süßkartoffel bowl','sweet potato bowl'], japan_bowl:['japan bowl','japan style bowl','japanische bowl'],
-  bibimbap_imbiss:['bibimbap'], curry:['mein curry','thai-curry mit hähnchen','hähnchen curry','hähnchencurry'], bibimbap:['bibimbap selbst gemacht','selbstgemachtes bibimbap']};
+  bibimbap_imbiss:['bibimbap'], curry:['mein curry','thai-curry mit hähnchen','hähnchen curry','hähnchencurry'], bibimbap:['bibimbap selbst gemacht','selbstgemachtes bibimbap'],
+  chili:['mein chili','chili mit bohnen'], shakshuka:['shakshuka','schakschuka','shakschuka'], dal:['rote-linsen-dal','mein dal'], burrito_bowl:['burrito bowl','burritobowl'],
+  salat_nicoise:['salat niçoise','salade niçoise','salat nicoise','nizza-salat'], eintopf_orient:['kichererbsen-eintopf','kichererbseneintopf'], ofenlachs:['ofenlachs','ofen-lachs'],
+  gyros:['gyros-teller','gyrosteller'], ofen_haehnchen:['ofen-hähnchen','ofenhähnchen'], wok_rind:['rindfleisch mit brokkoli','rind mit brokkoli'], bolognese:['gemüse-bolognese'], ruehrei:['gemüse-rührei','gemüserührei']};
  ERN.S.rezepte.forEach(r => {
   const namen = [r.name.toLowerCase().replace(/\s*\(.*?\)\s*/g, ' ').trim()].concat(kurz[r.id] || []);
   const nw = ERN.naehrwerte(r, r.letzteAuswahl, r.letzteExtras), z = ERN.zuckerHinweise(r, r.letzteAuswahl, r.letzteExtras);

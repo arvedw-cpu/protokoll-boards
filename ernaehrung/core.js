@@ -308,14 +308,21 @@ function planNaehrwerte(d) {
  return o;
 }
 // Leere Plätze füllen: Abwechslung (nicht dasselbe wie am Vortag), gut bewertete Rezepte öfter, Varianten gewürfelt.
+// Schon einmal gegessen oder bewertet? Sonst gilt ein Rezept als „neu zum Ausprobieren“.
+function probiert(r) { return r.bewertungen.length > 0 || Object.values(S.log).some(l => l.some(e => e.rezeptId === r.id)); }
+const istNeu = r => !!r.neu && !r.gekauft && !probiert(r);
+const neuProWoche = () => S.profil.neuProWoche ?? 2;
 function planFuellen(tage) {
  const schnitt = r => { const b = r.bewertungen.slice(-5); return b.length ? b.reduce((s_, x) => s_ + x.sterne, 0) / b.length : 3.5; };
+ // Bis zu zwei neue Gerichte pro Woche einstreuen, den Rest aus Bewährtem.
+ const neuImPlan = () => tage.reduce((n, d) => n + PLAN_MZ.filter(mz => { const s_ = slot(d, mz), r = s_ && rezept(s_.rezeptId); return r && istNeu(r); }).length, 0);
  tage.forEach((d, i) => PLAN_MZ.forEach(mz => {
   if (slot(d, mz)) return;
   const kand = S.rezepte.filter(r => r.mahlzeit === mz && !r.gekauft && r.wege.length);
   if (!kand.length) return;
-  const gestern = i > 0 ? slot(tage[i - 1], mz) : null;
-  const gew = kand.map(r => schnitt(r) * (gestern && gestern.rezeptId === r.id && kand.length > 1 ? 0.15 : 1));
+  const gestern = i > 0 ? slot(tage[i - 1], mz) : null, platzNeu = neuImPlan() < neuProWoche();
+  const gew = kand.map(r => (!istNeu(r) ? schnitt(r) : platzNeu ? 2 : 0) * (gestern && gestern.rezeptId === r.id && kand.length > 1 ? 0.15 : 1));
+  if (!gew.some(g => g > 0)) return;
   let x = Math.random() * gew.reduce((a, b) => a + b, 0), r = kand[kand.length - 1];
   for (let k = 0; k < kand.length; k++) { x -= gew[k]; if (x <= 0) { r = kand[k]; break; } }
   (S.plan[d] ||= {})[mz] = planEintrag(r, true, gestern ? gestern.extras || [] : []);
@@ -369,7 +376,7 @@ function importieren(text) {
 }
 function zuruecksetzen() { S = neuerZustand(); ergaenzen(); speichern(); return S; }
 
-return {sportEintragen, sportAustragen, PLAN_MZ, wochenStart, wochenTage, slot, planSetzen, planEintrag, planNaehrwerte, planFuellen, autoEiweiss, einkaufsliste, einkaufsMenge,
+return {probiert, istNeu, neuProWoche, sportEintragen, sportAustragen, PLAN_MZ, wochenStart, wochenTage, slot, planSetzen, planEintrag, planNaehrwerte, planFuellen, autoEiweiss, einkaufsliste, einkaufsMenge,
  ORTE, GERAETE, MAHLZEITEN, ZEITEN, ALLTAG, INTENSITAET, WOCHENTAGE, NW, trainingKcal, booster, boosterFuer, tauschVorschlaege, clone, uid, heute,
  laden, speichern, get S() { return S; },
  zutat, einheiten, gramm, summe, teilen, rezept, standardAuswahl, auswahlVon, zutatenListe, naehrwerte, zuckerHinweise, variantenText, ueberrasch,

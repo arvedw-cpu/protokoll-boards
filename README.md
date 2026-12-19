@@ -17,7 +17,7 @@ Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansi
 - `protokoll/core.js`: Daten, Speicher, Erkennung von Owner und Termin, Hervorhebungen und Protokolltext. Beide Ansichten des Protokoll-Boards nutzen diese Datei.
 - `terminplan/core.js`: Datenmodell, Arbeitstage, Feiertage und Ferien, Farben und das Lesen der Aufgaben aus dem Protokoll-Board. Beide Ansichten des Terminplans nutzen diese Datei.
 
-- `ernaehrung/daten.js`: Startdaten der Ernährungs-App – Zutaten mit Nährwerten je 100 g und die Rezepte mit Bausteinen (Varianten) und Zubereitungswegen (Geräte, Zeit, Ort).
+- `ernaehrung/daten.js`: Startdaten der Ernährungs-App – Zutaten mit Nährwerten je 100 g und die Rezepte mit Bausteinen (Varianten) und Zubereitungswegen (Geräte, Zeit, Ort). Rezepte mit `neu: true` gelten als „Neu zum Ausprobieren“, bis sie einmal gegessen oder bewertet wurden; der Wochenplan streut davon einstellbar viele pro Woche ein.
 - `ernaehrung/restaurant.js`: Restaurant-Ratgeber – Regeln fürs Auswärtsessen und je Küche gute Gerichte (mit geschätzten Nährwerten), Bestell-Tipps und Zuckerfallen.
 - `ernaehrung/schaetzer.js`: „Erzählen“ – erkennt in frei diktiertem Text Lebensmittel, eigene Rezepte und Mengen und schätzt daraus die Nährwerte (läuft auf dem Gerät, ohne Internet).
 - `ernaehrung/sport.js`: „Sport erzählen“ – erkennt Sportarten mit Dauer, Strecke, Intensität oder Uhr-Kalorien sowie Übungen mit Wiederholungen (z. B. Kettlebell Swings, Liegestütze, Klimmzüge) und schätzt den Mehrverbrauch.
