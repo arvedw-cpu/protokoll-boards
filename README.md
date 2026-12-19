@@ -22,6 +22,8 @@ Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansi
 - Alles bleibt im Browser des jeweiligen Geräts. Das Repository enthält nur Code.
 - Desktop- und Handy-Ansicht im selben Browser teilen sich die Daten.
 - Der Terminplan liest die Aufgaben direkt aus dem Protokoll-Board im selben Browser. Alternativ lädt er eine Sicherungsdatei des Boards (`.board.json`).
+- **Am PC (Chrome/Edge):** „Automatische Sicherung …“ im Menü schreibt alle paar Minuten in einen Ordner deiner Wahl, z. B. iCloud Drive oder OneDrive.
+- **Auf dem iPhone:** Eine Web-App darf dort nicht selbst in iCloud schreiben. Stattdessen erscheint ein Hinweis, wenn seit der letzten Sicherung etwas geändert wurde und die Sicherung älter als einen Tag ist. „Sichern“ öffnet direkt „In Dateien sichern“.
 - **PC ↔ iPhone:** Auf dem einen Gerät sichern („Sicherung speichern“ bzw. „Exportieren“, am besten in einen Cloud-Ordner wie iCloud Drive, OneDrive oder Dropbox). Auf dem anderen Gerät wieder laden („Sicherung laden“ bzw. „Importieren“).
 
 ## Auf dem iPhone installieren

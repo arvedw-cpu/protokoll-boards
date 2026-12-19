@@ -112,6 +112,8 @@ dialog::backdrop{background:#0008}
 #toast.show{transform:translate(-50%,0)}
 #toast button{background:none;color:inherit;border-color:#ffffff55;min-height:36px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.bak{display:flex;align-items:center;gap:8px;background:light-dark(#fff4d6,#3a3016);border:1px solid #e0a800;border-radius:10px;padding:5px 5px 5px 12px;font-size:14px;line-height:1.3}
+.bak span{flex:1}.bak button{min-height:38px;padding:0 12px}
 </style>
 </head>
 <body>
@@ -127,6 +129,7 @@ dialog::backdrop{background:#0008}
     <button data-v="board" aria-pressed="false" id="tBoard">Aus Board</button>
     <button data-v="owner" aria-pressed="false">Owner</button>
   </div>
+  <div class="bak" id="bak" hidden><span id="bakT"></span><button class="pri" id="bakGo">Sichern</button><button id="bakNo">Später</button></div>
 </header>
 <main id="main"></main>
 <dialog id="dlg"><div class="sh"><h2 id="dTitle"></h2><button class="pri" id="dDone">Fertig</button></div><div class="sb" id="dBody"></div></dialog>
@@ -217,7 +220,7 @@ function secHTML(s,dep){
 ${shut?'':`<div class="items">${own.map(itemHTML).join('')}</div>${subs.map(x=>secHTML(x,dep+1)).join('')}${filtering?'':'<button class="addi" data-a="additem">+ Vorgang</button>'}`}</section>`;
 }
 function render(){
-  if(!data) return; WD=data.workdays===5?5:6;
+  if(!data) return; WD=data.workdays===5?5:6; bakShow();
   M0=addDays(monday(todayUTC()),-7);
   $('#hName').textContent=data.title||'Terminplan'; document.title=(data.title||'Terminplan')+' · Terminplan';
   $('#bUndo').disabled=!UNDO.length; $('#bRedo').disabled=!REDO.length;
@@ -404,12 +407,33 @@ $('#pbIn').onchange=async e=>{
 try{ const bc=new BroadcastChannel('protokollboard'); bc.onmessage=()=>{ if(data&&data.board) pbLoadM(); }; }catch(e){}
 addEventListener('focus',()=>{ if(data&&data.board) pbLoadM(); });
 
+/* ---------- Erinnerung an die Sicherung ----------
+   Auf dem iPhone darf eine Web-App nicht selbst in iCloud schreiben. Deshalb: Hinweis, wenn seit der letzten Sicherung
+   etwas geändert wurde und die Sicherung älter als einen Tag ist (oder es noch keine gibt). Ein Tipp öffnet „In Dateien sichern“. */
+let BAK=null, BAKSNOOZE=0;
+const sig=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+'.'+s.length; };
+function ago(t){ const m=(Date.now()-new Date(t))/6e4, d=Math.round(m/1440); return m<60?`vor ${Math.max(1,Math.round(m))} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${d} Tag${d===1?'':'en'}`; }
+function bakShow(){
+  const el=$('#bak'); if(!el) return; const cur=CURSIG();
+  if(!cur){ el.hidden=true; return; }
+  const dirty=BAK?BAK.sig!==cur.sig:cur.has, old=!BAK||Date.now()-new Date(BAK.at)>864e5;
+  el.hidden=!(dirty&&old&&Date.now()>BAKSNOOZE);
+  $('#bakT').textContent=BAK?`Letzte Sicherung ${ago(BAK.at)}, seitdem geändert.`:'Von diesem Projekt gibt es noch keine Sicherung.';
+}
+const bakLabel=()=>'Sicherung speichern (iCloud / Dateien)'+(BAK?` · zuletzt ${ago(BAK.at)}`:'');
+$('#bakNo').onclick=()=>{ BAKSNOOZE=Date.now()+4*36e5; bakShow(); };
+const CURSIG=()=>data&&{sig:sig(JSON.stringify(data)),has:data.items.length>0};
+function bakDone(){ BAK={at:new Date().toISOString(),sig:CURSIG().sig}; store.set('tp:mbak:'+curId,BAK); bakShow(); }
+function exportProject(){ const out=Object.assign({app:'Terminplan',version:1,exported:new Date().toISOString()},data);
+  shareFile(`${safeName(data.title)} ${iso(todayUTC())}.terminplan.json`,JSON.stringify(out,null,1)).then(ok=>{ if(ok) bakDone(); }); }
+$('#bakGo').onclick=exportProject;
+
 /* ---------- Projekte, Dateien ---------- */
 async function shareFile(name,text){
   let file=null; try{ file=new File([text],name,{type:'application/json'}); }catch(e){}
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
-  try{ const a=document.createElement('a'), u=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.href=u; a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); toast(`„${name}“ gespeichert.`); }
-  catch(e){ toast('Die Datei konnte nicht gespeichert werden.'); }
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return true; }catch(e){ if(e&&e.name==='AbortError') return false; } }
+  try{ const a=document.createElement('a'), u=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.href=u; a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); toast(`„${name}“ gespeichert.`); return true; }
+  catch(e){ toast('Die Datei konnte nicht gespeichert werden.'); return false; }
 }
 function loadProject(id){
   projects=store.get('tp:projects',null);
@@ -418,7 +442,7 @@ function loadProject(id){
   if(!d){ const last=store.get('tp:last',null); id=last&&store.get(PKEY(last),null)?last:(projects[0]&&projects[0].id); d=id&&store.get(PKEY(id),null); }
   if(!d){ d=emptyProject('Neues Projekt'); storeProject(d); id=d.id; }
   curId=id; data=normalize(d); data.id=id; collapsed.clear(); store.get('tp:collapsed:'+id,[]).forEach(x=>collapsed.add(x));
-  selStates=data.bl||store.get('tp:bl',[]); UNDO=[]; REDO=[]; SEL.clear(); PB.w=null; PB.file=false; store.set('tp:last',id);
+  selStates=data.bl||store.get('tp:bl',[]); BAK=store.get('tp:mbak:'+id,null); BAKSNOOZE=0; UNDO=[]; REDO=[]; SEL.clear(); PB.w=null; PB.file=false; store.set('tp:last',id);
   $('#hSaved').textContent=''; render(); if(data.board||VIEW==='board') pbLoadM();
 }
 $('#bProj').onclick=()=>{ projects=store.get('tp:projects',[]); const ps=projects.slice().sort((a,b)=>(a.title||'').localeCompare(b.title||'','de'));
@@ -428,7 +452,7 @@ $('#bProj').onclick=()=>{ projects=store.get('tp:projects',[]); const ps=project
     {label:'Projekt löschen …',danger:true,fn:async()=>{ if(!await ask('Projekt löschen?',`<p>„${esc(data.title)}“ wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen – vorher ggf. exportieren.</p>`,'Endgültig löschen',true)) return;
       store.del(PKEY(curId)); store.del('tp:collapsed:'+curId); projects=store.get('tp:projects',[]).filter(p=>p.id!==curId); store.set('tp:projects',projects); store.del('tp:last'); loadProject(null); }}]); };
 $('#bMore').onclick=()=>menu('Menü',[
-  {label:'Exportieren (iCloud / Dateien)',fn:()=>{ const out=Object.assign({app:'Terminplan',version:1,exported:new Date().toISOString()},data); shareFile(`${safeName(data.title)} ${iso(todayUTC())}.terminplan.json`,JSON.stringify(out,null,1)); }},
+  {label:bakLabel(),fn:exportProject},
   {label:'Importieren …',fn:()=>$('#fileIn').click()},'-',
   {label:(data.workdays===5?'5-Tage-Woche (Mo–Fr) · auf 6 umstellen':'6-Tage-Woche (Mo–Sa) · auf 5 umstellen'),fn:()=>mutate(()=>{ if(data.workdays===5) delete data.workdays; else data.workdays=5; })},'-',
   {label:'Protokoll-Board öffnen',fn:()=>{ location.href='../protokoll/mobil.html'; }},{label:'Desktop-Ansicht',fn:()=>{ location.href='index.html?desktop#projekt='+curId; }},{label:'Startseite',fn:()=>{ location.href='../'; }}]);

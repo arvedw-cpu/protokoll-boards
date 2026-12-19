@@ -128,6 +128,8 @@ dialog::backdrop{background:#0008}
 #toast.show{transform:translate(-50%,0)}
 #toast button{background:none;color:inherit;border-color:#ffffff55;min-height:36px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.bak{display:flex;align-items:center;gap:8px;background:light-dark(#fff4d6,#3a3016);border:1px solid #e0a800;border-radius:10px;padding:5px 5px 5px 12px;font-size:14px;line-height:1.3}
+.bak span{flex:1}.bak button{min-height:38px;padding:0 12px}
 </style>
 </head>
 <body>
@@ -148,6 +150,7 @@ dialog::backdrop{background:#0008}
     <button data-v="inbox" aria-pressed="false">Eingang <span class="cnt" id="nInbox"></span></button>
     <button data-v="proto" aria-pressed="false">Protokoll</button>
   </div>
+  <div class="bak" id="bak" hidden><span id="bakT"></span><button class="pri" id="bakGo">Sichern</button><button id="bakNo">Später</button></div>
 </header>
 <main id="main"></main>
 
@@ -244,7 +247,7 @@ ${p.topic?`<b class="tp" style="--h:${hue(p.topic)}">${hlPart(h,p.topic)}</b>`:'
 <span class="due ${st}">${p.info?'':esc(dueLabel(c))}</span><button class="dn" data-a="done" aria-label="${c.done?'Wieder öffnen':'Als erledigt markieren'}">✓</button></div></article>`;
 }
 function render(){
-  if(!W) return; head();
+  if(!W) return; head(); bakShow();
   $('#sel').innerHTML=W.series.map(s=>`<option value="${esc(s.id)}" ${s===B?'selected':''}>${esc(s.title||'Ohne Titel')}</option>`).join('');
   $('#sdate').value=B.date||'';
   const open=allCards().filter(c=>!c.done&&!parse(c.text).info).length;
@@ -463,6 +466,26 @@ main.addEventListener('input',e=>{ const t=e.target;
   if(t.id==='eSubj'&&TERM<0){ B.head.subject=t.value; save(); return; }
   const k=t.dataset.h; if(!k) return; B.head[k]=t.type==='checkbox'?t.checked:t.value; save(); $('#paper').innerHTML=protocolHTML(); });
 
+/* ---------- Erinnerung an die Sicherung ----------
+   Auf dem iPhone darf eine Web-App nicht selbst in iCloud schreiben. Deshalb: Hinweis, wenn seit der letzten Sicherung
+   etwas geändert wurde und die Sicherung älter als einen Tag ist (oder es noch keine gibt). Ein Tipp öffnet „In Dateien sichern“. */
+let BAK=null, BAKSNOOZE=0;
+const sig=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+'.'+s.length; };
+function ago(t){ const m=(Date.now()-new Date(t))/6e4, d=Math.round(m/1440); return m<60?`vor ${Math.max(1,Math.round(m))} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${d} Tag${d===1?'':'en'}`; }
+function bakShow(){
+  const el=$('#bak'); if(!el) return; const cur=CURSIG();
+  if(!cur){ el.hidden=true; return; }
+  const dirty=BAK?BAK.sig!==cur.sig:cur.has, old=!BAK||Date.now()-new Date(BAK.at)>864e5;
+  el.hidden=!(dirty&&old&&Date.now()>BAKSNOOZE);
+  $('#bakT').textContent=BAK?`Letzte Sicherung ${ago(BAK.at)}, seitdem geändert.`:'Von diesem Projekt gibt es noch keine Sicherung.';
+}
+const bakLabel=()=>'Sicherung speichern (iCloud / Dateien)'+(BAK?` · zuletzt ${ago(BAK.at)}`:'');
+$('#bakNo').onclick=()=>{ BAKSNOOZE=Date.now()+4*36e5; bakShow(); };
+const CURSIG=()=>W&&{sig:sig(JSON.stringify(Object.assign({},W,{updated:undefined}))),has:W.series.some(x=>Object.keys(x.cards||{}).length)};
+async function bakLoad(){ const id=W&&W.id; let b=null; try{ b=await KV.get('pb:mbak:'+id); }catch(e){} if(W&&W.id===id){ BAK=b; bakShow(); } }
+async function bakDone(){ BAK={at:new Date().toISOString(),sig:CURSIG().sig}; try{ await KV.set('pb:mbak:'+W.id,BAK); }catch(e){} bakShow(); }
+$('#bakGo').onclick=()=>backup();
+
 /* ---------- Dateien: Sicherung speichern (Teilen-Menü) und laden ---------- */
 async function shareFile(name,data,type){
   let file=null; try{ file=new File([data],name,{type}); }catch(e){}
@@ -475,7 +498,7 @@ async function shareFile(name,data,type){
 async function backup(s){
   await flush();
   if(s&&s.id) shareFile(`${fname(s.title||'Reihe')} ${stamp()}.board.json`,JSON.stringify({app:'protokollboard',v:1,board:s},null,1),'application/json');
-  else shareFile(`${fname(W.name)} ${stamp()}.board.json`,JSON.stringify({app:'protokollboard',v:2,board:W},null,1),'application/json');
+  else if(await shareFile(`${fname(W.name)} ${stamp()}.board.json`,JSON.stringify({app:'protokollboard',v:2,board:W},null,1),'application/json')) bakDone();
 }
 $('#fileIn').onchange=async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f) return; let d; try{ d=JSON.parse(await f.text()); }catch(err){ toast('Die Datei ist keine gültige Sicherung.'); return; }
@@ -500,7 +523,7 @@ $('#fileIn').onchange=async e=>{
 };
 
 /* ---------- Projekte ---------- */
-function showProject(w){ UNDO=[]; REDO=[]; SHUT=new Set(); TERM=-1; W=migrateW(w); B=W.series[0]; KV.set('pb:lastp',W.id).catch(()=>{}); render(); }
+function showProject(w){ UNDO=[]; REDO=[]; SHUT=new Set(); TERM=-1; W=migrateW(w); B=W.series[0]; BAK=null; BAKSNOOZE=0; KV.set('pb:lastp',W.id).catch(()=>{}); render(); bakLoad(); }
 async function openProject(id){ await flush(); const w=await KV.get('pb:w:'+id); if(!w){ toast('Projekt nicht gefunden.'); return; } showProject(w); scrollTo(0,0); }
 async function newProject(){
   const v=await ask('Neues Projekt','<label>Projektbezeichnung<input id="np" placeholder="z. B. Schulcampus Nord"></label>','Anlegen'); if(!v) return;
@@ -516,7 +539,7 @@ $('#bProj').onclick=async()=>{ await flush(); PROJ=(await KV.get('pb:projects'))
   menu('Projekte',[...ps.map(p=>({label:p.name||'Ohne Bezeichnung',on:p.id===W.id,fn:()=>openProject(p.id)})),'-',{label:'Neues Projekt …',fn:newProject},
     {label:'Projekt umbenennen …',fn:async()=>{ const v=await ask('Projekt umbenennen',`<label>Projektbezeichnung<input id="np" value="${esc(W.name)}"></label>`,'Übernehmen'); if(v&&v.np.trim()) mutate(()=>W.name=v.np.trim()); }},
     {label:'Projekt löschen …',danger:true,fn:deleteProject}]); };
-$('#bMore').onclick=()=>menu('Menü',[{label:'Sicherung speichern (iCloud / Dateien)',fn:()=>backup()},{label:'Sicherung laden …',fn:()=>$('#fileIn').click()},'-',
+$('#bMore').onclick=()=>menu('Menü',[{label:bakLabel(),fn:()=>backup()},{label:'Sicherung laden …',fn:()=>$('#fileIn').click()},'-',
   {label:(document.body.classList.contains('nomarks')?'○':'✓')+' Neue und geänderte Karten markieren',fn:()=>{ const off=!document.body.classList.contains('nomarks'); document.body.classList.toggle('nomarks',off); pref('marks',off?'0':'1'); }},'-',
   {label:'Terminplan öffnen',fn:()=>{ location.href='../terminplan/mobil.html'; }},{label:'Desktop-Ansicht',fn:()=>{ location.href='index.html?desktop#projekt='+encodeURIComponent(W.id); }},{label:'Startseite',fn:()=>{ location.href='../'; }}]);
 if(pref('marks')==='0') document.body.classList.add('nomarks');
