@@ -43,7 +43,7 @@ header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px 
 header h1{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header .zur{min-width:44px;padding:0;font-size:22px;background:none;border:0}
 main{max-width:760px;margin:0 auto;padding:12px calc(12px + var(--sr)) calc(96px + var(--sb)) calc(12px + var(--sl))}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:0 var(--sr) var(--sb) var(--sl)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:0 var(--sr) var(--sb) var(--sl)}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
 nav.tabs a span{font-size:21px;line-height:1}
 nav.tabs a[aria-current=page]{color:var(--acc)}
@@ -132,6 +132,7 @@ dialog .knoepfe{display:flex;gap:8px;justify-content:flex-end}
 <main id="main"></main>
 <nav class="tabs">
  <a href="#/jetzt" data-tab="jetzt"><span>🍽️</span>Jetzt</a>
+ <a href="#/woche" data-tab="woche"><span>📅</span>Woche</a>
  <a href="#/rezepte" data-tab="rezepte"><span>📖</span>Rezepte</a>
  <a href="#/heute" data-tab="heute"><span>📊</span>Heute</a>
  <a href="#/mehr" data-tab="mehr"><span>⚙️</span>Mehr</a>
@@ -141,6 +142,7 @@ dialog .knoepfe{display:flex;gap:8px;justify-content:flex-end}
 <script src="daten.js"></script>
 <script src="restaurant.js"></script>
 <script src="core.js"></script>
+<script src="schaetzer.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

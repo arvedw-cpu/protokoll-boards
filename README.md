@@ -19,7 +19,8 @@ Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansi
 
 - `ernaehrung/daten.js`: Startdaten der Ernährungs-App – Zutaten mit Nährwerten je 100 g und die Rezepte mit Bausteinen (Varianten) und Zubereitungswegen (Geräte, Zeit, Ort).
 - `ernaehrung/restaurant.js`: Restaurant-Ratgeber – Regeln fürs Auswärtsessen und je Küche gute Gerichte (mit geschätzten Nährwerten), Bestell-Tipps und Zuckerfallen.
-- `ernaehrung/core.js`: Speicher, Nährwertrechnung, Tagesziel, Lage-Filter („Was geht hier gerade?“), Merkzettel und Rezept-Verlauf. `ernaehrung/app.js` ist die Oberfläche.
+- `ernaehrung/schaetzer.js`: „Erzählen“ – erkennt in frei diktiertem Text Lebensmittel, eigene Rezepte und Mengen und schätzt daraus die Nährwerte (läuft auf dem Gerät, ohne Internet).
+- `ernaehrung/core.js`: Speicher, Nährwertrechnung, Tagesziel, Lage-Filter („Was geht hier gerade?“), Merkzettel, Rezept-Verlauf, Wochenplan und Einkaufsliste. `ernaehrung/app.js` ist die Oberfläche.
 
 Änderungen an diesen Regeln wirken deshalb am Desktop und auf dem Handy zugleich. Nur die Oberfläche ist je Ansicht eigen.
 

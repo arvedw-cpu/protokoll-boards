@@ -13,7 +13,7 @@ const GER = id => (ERN.GERAETE.find(g => g.id === id) || {}).name || id;
 
 ERN.laden();
 const S = () => ERN.S;
-const U = {auswahl:{}, weg:{}, mult:{}, extra:{}, datum:ERN.heute(), mahlzeit:null, kueche:null, edit:null, sterne:0};
+const U = {auswahl:{}, weg:{}, mult:{}, extra:{}, datum:ERN.heute(), mahlzeit:null, kueche:null, edit:null, sterne:0, woche:0, text:'', textMz:null, textDatum:null};
 // Gewählte Eiweiß-Extras; ohne Auswahl die vom letzten Mal.
 function extrasVon(r) { const ok = ERN.boosterFuer(r).map(x => x.b.id); return (U.extra[r.id] || r.letzteExtras || []).filter(id => ok.includes(id)); }
 
@@ -54,12 +54,12 @@ function mengeText(e, faktor) {
 /* ---------- Router ---------- */
 function route() {
  const h = (location.hash || '#/jetzt').slice(2).split('/');
- const tab = {jetzt:'jetzt', rezepte:'rezepte', r:'rezepte', e:'rezepte', v:'rezepte', heute:'heute', mehr:'mehr', zutaten:'mehr', z:'mehr'}[h[0]] || 'jetzt';
+ const tab = {jetzt:'jetzt', erzaehlen:'heute', woche:'woche', einkauf:'woche', rezepte:'rezepte', r:'rezepte', e:'rezepte', v:'rezepte', heute:'heute', mehr:'mehr', zutaten:'mehr', z:'mehr'}[h[0]] || 'jetzt';
  document.querySelectorAll('nav.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
- $('#zur').hidden = !['r','e','v','zutaten','z'].includes(h[0]);
+ $('#zur').hidden = !['r','e','v','zutaten','z','einkauf','erzaehlen'].includes(h[0]);
  $('#kopf').innerHTML = '';
  $('#main').className = '';
- const f = {jetzt:vJetzt, rezepte:vRezepte, r:vRezept, e:vEdit, v:vVerlauf, heute:vHeute, mehr:vMehr, zutaten:vZutaten, z:vZutat}[h[0]] || vJetzt;
+ const f = {jetzt:vJetzt, erzaehlen:vErzaehlen, woche:vWoche, einkauf:vEinkauf, rezepte:vRezepte, r:vRezept, e:vEdit, v:vVerlauf, heute:vHeute, mehr:vMehr, zutaten:vZutaten, z:vZutat}[h[0]] || vJetzt;
  f(...h.slice(1).map(decodeURIComponent));
 }
 function titel(t) { $('#titel').textContent = t; document.title = t + ' · Essen'; }
@@ -75,6 +75,8 @@ function vJetzt() {
  const treffer = ERN.passendeWege(L, mz);
  const restK = z.kcal - sum.kcal, restP = z.p - sum.p;
  $('#main').innerHTML = `
+ <a class="treffer" href="#/erzaehlen" style="border-color:var(--acc)"><b>🎙️ Einfach erzählen, was du gegessen hast</b><div class="meta"><span>Diktieren oder tippen – die App schätzt die Nährwerte</span></div></a>
+ ${heutePlanHtml(true)}
  <div class="karte lage">
   <h3>Wo bist du?</h3>${chips('ort', ERN.ORTE, L.ort)}
   ${rest ? '' : `<h3>Wie viel Zeit hast du?</h3>${chips('zeit', ERN.ZEITEN.map(t => ({id:String(t.m), name:t.name})), String(L.zeit))}
@@ -266,8 +268,9 @@ function vHeute() {
   ${l.length ? (zz.length ? `<div class="hinweis">⚠️ Zugesetzter Zucker in: ${zz.map(e => esc(e.name)).join(', ')}</div>` : `<div class="hinweis gut">✓ Kein zugesetzter Zucker</div>`) : ''}
   ${tipp}
  </div>
- <div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">Gegessen</h2><button class="klein" data-a="freiDlg">＋ Freier Eintrag</button></div>
-  ${l.length ? ERN.MAHLZEITEN.map(m => l.filter(e => e.mahlzeit === m.id).map(e => `<div class="eintrag"><div class="t">${e.rezeptId ? `<a href="#/r/${encodeURIComponent(e.rezeptId)}">${esc(e.name)}</a>` : esc(e.name)}<small>${esc(m.name)}${e.portionen !== 1 ? ' · ' + zahl(e.portionen) + ' Portionen' : ''}${e.variante ? ' · ' + esc(e.variante) : ''}</small></div>
+ ${d === ERN.heute() ? heutePlanHtml() : ''}
+ <div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">Gegessen</h2><a class="klein" href="#/erzaehlen" style="color:var(--acc);font-weight:600;margin-right:8px">🎙️ Erzählen</a><button class="klein" data-a="freiDlg">＋ Werte</button></div>
+  ${l.length ? ERN.MAHLZEITEN.map(m => l.filter(e => e.mahlzeit === m.id).map(e => `<div class="eintrag"><div class="t">${e.rezeptId ? `<a href="#/r/${encodeURIComponent(e.rezeptId)}">${esc(e.name)}</a>` : esc(e.name)}<small>${esc(m.name)}${e.portionen !== 1 ? ' · ' + zahl(e.portionen) + ' Portionen' : ''}${e.variante ? ' · ' + esc(e.variante) : ''}${e.text ? ' · 🎙️ geschätzt' : ''}</small></div>
    <span class="klein">${r0(e.nw.kcal * e.portionen)} kcal<br><span class="mute">${r0(e.nw.p * e.portionen)} g Eiw.</span></span><button class="klein danger" data-a="austragen" data-v="${esc(e.id)}" aria-label="Löschen">✕</button></div>`).join('')).join('')
   : `<div class="leer">Noch nichts eingetragen. Im Rezept auf „Gegessen“ tippen.</div>`}
  </div>
@@ -437,6 +440,111 @@ function vVerlauf(id) {
  <div class="karte"><h2>Alle Notizen</h2>${r.merkzettel.length ? r.merkzettel.slice().reverse().map(n => `<p class="klein">${n.offen ? '📝' : '✓'} ${esc(n.text)} <span class="mute">– ${new Date(n.datum).toLocaleDateString('de-DE')}</span></p>`).join('') : '<p class="mute">Noch keine Notizen.</p>'}</div>`;
 }
 
+/* ---------- Erzählen: Freitext → geschätzte Nährwerte ---------- */
+function vErzaehlen() {
+ titel('Erzählen, was du gegessen hast');
+ U.textMz ||= ERN.mahlzeitJetzt(); U.textDatum ||= ERN.heute();
+ const sprache = window.SpeechRecognition || window.webkitSpeechRecognition;
+ $('#main').innerHTML = `
+ <div class="karte">
+  <label>Was hast du gegessen und getrunken?<textarea id="freitext" rows="5" placeholder="z. B. Zwei Brötchen mit Käse, ein Cappuccino und eine Banane">${esc(U.text)}</textarea></label>
+  <p class="mute klein" style="margin:6px 0 0">${sprache ? '' : ''}Tipp: Auf dem iPhone einfach das 🎤 auf der Tastatur antippen und sprechen. Mengen helfen: „200 g“, „zwei Scheiben“, „große Portion“, „halbe Pizza“.</p>
+  ${sprache ? `<button class="klein" data-a="diktat" style="margin-top:8px">🎤 Diktieren</button>` : ''}
+  <div class="grid2" style="margin-top:10px"><label>Mahlzeit<select id="textMz">${ERN.MAHLZEITEN.map(m => `<option value="${m.id}" ${m.id === U.textMz ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+  <label>Tag<input id="textDatum" type="date" value="${U.textDatum}"></label></div>
+ </div>
+ <div id="schaetzung"></div>`;
+ schaetzungZeigen();
+}
+function schaetzungZeigen() {
+ const box = $('#schaetzung'); if (!box) return;
+ if (!U.text.trim()) { box.innerHTML = `<div class="leer">Sobald du etwas schreibst, erscheint hier die Schätzung.</div>`; return; }
+ const r = ERN_LM.schaetzen(U.text); U.schaetzung = r;
+ box.innerHTML = `<div class="karte"><h2>Geschätzt</h2>
+  ${r.posten.length ? r.posten.map(p => `<div class="eintrag"><div class="t">${esc(p.name)}${p.zz ? ' <span class="badge warn">Zucker</span>' : ''}<small>${esc(p.menge)}</small></div><span class="klein">${r0(p.nw.kcal)} kcal<br><span class="mute">${r0(p.nw.p)} g Eiw.</span></span></div>`).join('') : '<p class="mute">Noch nichts erkannt.</p>'}
+  ${r.unbekannt.length ? `<div class="hinweis">❓ Nicht erkannt: <b>${r.unbekannt.map(esc).join('</b>, <b>')}</b>. Anders formulieren (z. B. „Hähnchen mit Reis“) – oder unten die Werte anpassen.</div>` : ''}
+  ${r.posten.length ? `<div style="margin-top:12px">${nwKacheln(r.nw)}</div>${r.zz.length ? `<div class="hinweis">⚠️ Zugesetzter Zucker wahrscheinlich in: ${r.zz.map(esc).join(', ')}</div>` : ''}` : ''}
+  <details style="margin-top:10px"><summary class="klein">Werte selbst anpassen</summary>
+   <div class="grid3" style="margin-top:8px">${[['kcal','kcal'],['p','Eiweiß g'],['kh','Kohlenhydr. g'],['f','Fett g'],['bal','Ballastst. g']].map(([k, t]) => `<label>${t}<input id="anp_${k}" type="number" inputmode="decimal" placeholder="${r0(r.nw[k])}"></label>`).join('')}</div></details>
+  <button class="pri" style="width:100%;margin-top:12px" data-a="textEintragen" ${r.posten.length || r.unbekannt.length ? '' : 'disabled'}>✓ Eintragen</button>
+  <p class="mute klein" style="margin-top:8px">Das sind Richtwerte für übliche Portionen – genau genug, um den Tag im Blick zu behalten.</p></div>`;
+}
+function textEintragen() {
+ const r = U.schaetzung || ERN_LM.schaetzen(U.text), nw = {...r.nw};
+ ['kcal','p','kh','f','bal'].forEach(k => { const v = $('#anp_' + k) && $('#anp_' + k).value; if (v !== '' && v != null) nw[k] = +v.replace(',', '.'); });
+ const kurz = U.text.trim().replace(/\s+/g, ' ');
+ ERN.eintragen(U.textDatum, {rezeptId:null, name:kurz.length > 70 ? kurz.slice(0, 68) + '…' : kurz, text:U.text.trim(), mahlzeit:U.textMz, nw, zz:r.zz,
+  variante:r.posten.map(p => p.name).join(', ')});
+ U.text = ''; U.schaetzung = null; U.textMz = null; U.textDatum = null;
+ toast('Eingetragen.'); location.hash = '#/heute';
+}
+
+/* ---------- Wochenplan ---------- */
+function slotHtml(d, mz, kompakt) {
+ const s_ = ERN.slot(d, mz), r = s_ && ERN.rezept(s_.rezeptId);
+ if (!r) return `<div class="eintrag"><div class="t"><span class="mute">${esc(MZ(mz))}: –</span></div><button class="klein" data-a="planWahl" data-d="${d}" data-m="${mz}">＋</button></div>`;
+ const nw = ERN.naehrwerte(r, s_.auswahl, s_.extras), vt = ERN.variantenText(r, s_.auswahl, s_.extras);
+ return `<div class="eintrag"><div class="t">${s_.gegessen ? '✓ ' : ''}<a href="#/r/${encodeURIComponent(r.id)}" data-a="planOeffnen" data-d="${d}" data-m="${mz}" style="color:inherit;font-weight:600">${esc(r.name)}</a>
+  <small>${esc(MZ(mz))} · ${r0(nw.kcal)} kcal · ${r0(nw.p)} g Eiweiß${!kompakt && vt ? ' · ' + esc(vt) : ''}</small></div>
+  ${d === ERN.heute() && !s_.gegessen ? `<button class="klein pri" data-a="planGegessen" data-d="${d}" data-m="${mz}" aria-label="Gegessen">✓</button>` : ''}
+  ${kompakt ? '' : `<button class="klein" data-a="planWahl" data-d="${d}" data-m="${mz}" aria-label="Ändern">✎</button>`}</div>`;
+}
+function heutePlanHtml(kompakt) {
+ const d = ERN.heute(); if (!ERN.PLAN_MZ.some(mz => ERN.slot(d, mz))) return '';
+ return `<div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">📅 Heute geplant</h2><a class="klein" href="#/woche" style="color:var(--acc);font-weight:600">Woche</a></div>${ERN.PLAN_MZ.map(mz => slotHtml(d, mz, kompakt)).join('')}</div>`;
+}
+function vWoche() {
+ titel('Wochenplan');
+ const start = ERN.wochenStart(new Date(), U.woche), tage = ERN.wochenTage(start), h = ERN.heute();
+ const kw = t => new Date(t + 'T12:00').toLocaleDateString('de-DE', {day:'numeric', month:'short'});
+ // Gerichte mit Meal-Prep-Weg, die mehrfach geplant sind
+ const anzahl = {}; tage.filter(d => d >= h).forEach(d => ERN.PLAN_MZ.forEach(mz => { const s_ = ERN.slot(d, mz); if (s_ && !s_.gegessen) anzahl[s_.rezeptId] = (anzahl[s_.rezeptId] || 0) + 1; }));
+ const prep = Object.entries(anzahl).map(([id, n]) => ({r:ERN.rezept(id), n})).filter(x => x.r && x.n >= 2 && x.r.wege.some(w => w.mal));
+ $('#main').innerHTML = `
+ <div class="zeile" style="margin:6px 0 10px"><button class="klein" data-a="woche" data-v="-1" aria-label="Woche zurück">◀</button><h2 class="weit" style="margin:0;text-align:center">${kw(tage[0])} – ${kw(tage[6])}</h2><button class="klein" data-a="woche" data-v="1" aria-label="Woche vor">▶</button></div>
+ <div class="zeile" style="margin-bottom:12px"><button class="pri weit" data-a="planFuellen">🎲 Leere Tage füllen</button><a href="#/einkauf" class="klein" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--btn);color:inherit;text-decoration:none">🛒 Einkaufsliste</a></div>
+ ${prep.length ? `<div class="hinweis gut" style="margin-bottom:12px">📦 Meal-Prep lohnt sich: ${prep.map(x => `<a href="#/r/${encodeURIComponent(x.r.id)}">${esc(x.r.name)}</a> ${x.n}×`).join(', ')} – am besten in einem Rutsch vorbereiten (Rezept → Weg „Meal-Prep“).</div>` : ''}
+ ${tage.map(d => { const z = ERN.ziele(d), nw = ERN.planNaehrwerte(d), leer_ = !ERN.PLAN_MZ.some(mz => ERN.slot(d, mz));
+  return `<div class="karte" ${d === h ? 'style="border-color:var(--acc)"' : ''}><div class="zeile"><h2 class="weit" style="margin:0">${datumText(d)}${d === h ? '' : ''}</h2>${z.training.length ? '<span class="badge">🏋️ Training</span>' : ''}${leer_ ? '' : `<button class="klein link" data-a="tagLeeren" data-d="${d}">leeren</button>`}</div>
+   ${ERN.PLAN_MZ.map(mz => slotHtml(d, mz)).join('')}
+   ${leer_ ? '' : `<p class="klein mute" style="margin:8px 0 0">Geplant: <b>${r0(nw.kcal)}</b> / ${z.kcal} kcal · <b>${r0(nw.p)}</b> / ${z.p} g Eiweiß${z.kcal - nw.kcal > 250 ? ` · noch ${r0(z.kcal - nw.kcal)} kcal Spielraum${z.training.length ? ' (Trainingstag: gern mehr Reis, Obst, Haferflocken)' : ''}` : ''}</p>`}</div>`; }).join('')}`;
+}
+function planWahlDlg(d, mz) {
+ const l = S().rezepte.filter(r => r.mahlzeit === mz || (mz !== 'fruehstueck' && ['mittag','abend'].includes(r.mahlzeit)));
+ const akt = ERN.slot(d, mz);
+ dialog(`<h2>${esc(MZ(mz))} · ${datumText(d)}</h2>
+  ${l.map(r => { const nw = ERN.naehrwerte(r); return `<button type="button" data-a="planSetzen" data-d="${d}" data-m="${mz}" data-v="${esc(r.id)}" style="justify-content:space-between;text-align:left;${akt && akt.rezeptId === r.id ? 'border-color:var(--acc)' : ''}"><span>${esc(r.name)}</span><span class="mute klein">${r0(nw.kcal)} kcal</span></button>`; }).join('')}
+  <div class="knoepfe">${akt ? `<button type="button" class="danger" data-a="planLeeren" data-d="${d}" data-m="${mz}">Entfernen</button>` : ''}<button value="ab">Schließen</button></div>`, () => {});
+}
+
+/* ---------- Einkaufsliste ---------- */
+function vEinkauf() {
+ titel('Einkaufsliste');
+ const start = ERN.wochenStart(new Date(), U.woche), h = ERN.heute();
+ const tage = ERN.wochenTage(start).filter(d => d >= h), key = start + ':';
+ const l = ERN.einkaufsliste(tage), ab = S().einkauf.abgehakt;
+ const zeile = (id, text, menge) => `<label class="check eintrag" style="font-size:16px"><input type="checkbox" data-a="abhaken" data-v="${esc(key + id)}" ${ab[key + id] ? 'checked' : ''}><span class="t" style="${ab[key + id] ? 'text-decoration:line-through;color:var(--mute)' : ''}">${esc(text)}${menge ? `<small>${esc(menge)}</small>` : ''}</span></label>`;
+ $('#kopf').innerHTML = `<button class="klein" data-a="einkaufTeilen">Teilen</button>`;
+ $('#main').innerHTML = `
+ <p class="mute klein">Für alle geplanten Mahlzeiten ${tage.length < 7 ? 'ab heute' : 'der Woche'} (${tage.length ? datumText(tage[0]) + ' – ' + datumText(tage[tage.length - 1]) : 'keine Tage mehr'}). Plan ändern unter „Woche“.</p>
+ ${!l.gruppen.length && !l.fertig.length ? '<div class="leer">Noch nichts geplant. Im Wochenplan „Leere Tage füllen“ antippen.</div>' : ''}
+ ${l.gruppen.map(g => `<div class="karte"><h2>${esc(g.name)}</h2>${g.posten.map(p => zeile(p.id, p.name, ERN.einkaufsMenge(p))).join('')}</div>`).join('')}
+ ${l.fertig.length ? `<div class="karte"><h2>Fertig kaufen</h2>${l.fertig.map(x => zeile('r_' + x.rezept.id, x.rezept.name, x.n + '×')).join('')}</div>` : ''}
+ <div class="karte"><h2>Sonstiges</h2>${S().einkauf.extra.map(x => `<div class="zeile">${zeile('x_' + x.id, x.text, '').replace('class="check eintrag"', 'class="check eintrag weit"')}<button class="klein danger" data-a="einkaufWeg" data-v="${esc(x.id)}" aria-label="Entfernen">✕</button></div>`).join('')}
+  <form id="einkaufPlus" class="zeile" style="margin-top:8px"><input class="weit" name="t" placeholder="z. B. Spülmittel" required><button class="klein">＋</button></form></div>`;
+ $('#einkaufPlus').onsubmit = e => { e.preventDefault(); const t = new FormData(e.target).get('t').trim(); if (t) { S().einkauf.extra.push({id:ERN.uid(), text:t}); ERN.speichern(); route(); } };
+}
+async function einkaufTeilen() {
+ const start = ERN.wochenStart(new Date(), U.woche), tage = ERN.wochenTage(start).filter(d => d >= ERN.heute()), key = start + ':';
+ const l = ERN.einkaufsliste(tage), ab = S().einkauf.abgehakt;
+ let t = 'Einkaufsliste\n';
+ l.gruppen.forEach(g => { const p = g.posten.filter(x => !ab[key + x.id]); if (p.length) t += `\n${g.name}\n` + p.map(x => `- ${x.name}${ERN.einkaufsMenge(x) ? ': ' + ERN.einkaufsMenge(x) : ''}`).join('\n') + '\n'; });
+ if (l.fertig.length) t += '\nFertig kaufen\n' + l.fertig.map(x => `- ${x.rezept.name} ${x.n}×`).join('\n') + '\n';
+ const ex = S().einkauf.extra.filter(x => !ab[key + 'x_' + x.id]); if (ex.length) t += '\nSonstiges\n' + ex.map(x => '- ' + x.text).join('\n') + '\n';
+ try { if (navigator.share) { await navigator.share({text:t}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+ try { await navigator.clipboard.writeText(t); toast('Liste kopiert.'); } catch (e) { toast('Teilen ist hier nicht möglich.'); }
+}
+
 /* ---------- Sicherung ---------- */
 async function sichern() {
  const name = `Essen ${ERN.heute()}.essen.json`, data = ERN.exportieren(), type = 'application/json';
@@ -464,6 +572,23 @@ document.addEventListener('click', e => {
   case 'geraet': { const g = new Set(ERN.verfuegbareGeraete(L)); g.has(v) ? g.delete(v) : g.add(v); L.geraete = [...g]; ERN.speichern(); nochmal(); break; }
   case 'geraeteStd': L.geraete = null; ERN.speichern(); nochmal(); break;
   case 'mahlzeit': U.mahlzeit = v; nochmal(); break;
+  case 'woche': U.woche += +v; nochmal(); break;
+  case 'planFuellen': ERN.planFuellen(ERN.wochenTage(ERN.wochenStart(new Date(), U.woche)).filter(d => d >= ERN.heute())); toast('Plan gefüllt – einzelne Mahlzeiten mit ✎ ändern.'); nochmal(); break;
+  case 'planWahl': planWahlDlg(b.dataset.d, b.dataset.m); break;
+  case 'planSetzen': { const rz = ERN.rezept(v); ERN.planSetzen(b.dataset.d, b.dataset.m, ERN.planEintrag(rz, false)); $('#dlg').close(); nochmal(); break; }
+  case 'planLeeren': ERN.planSetzen(b.dataset.d, b.dataset.m, null); $('#dlg').close(); nochmal(); break;
+  case 'tagLeeren': if (confirm('Alle Mahlzeiten dieses Tages aus dem Plan nehmen?')) { ERN.PLAN_MZ.forEach(mz => ERN.planSetzen(b.dataset.d, mz, null)); nochmal(); } break;
+  case 'planOeffnen': { const s_ = ERN.slot(b.dataset.d, b.dataset.m); if (s_) { U.auswahl[s_.rezeptId] = s_.auswahl; U.extra[s_.rezeptId] = s_.extras || []; } break; }
+  case 'planGegessen': { const s_ = ERN.slot(b.dataset.d, b.dataset.m), rz = s_ && ERN.rezept(s_.rezeptId); if (!rz) break;
+   ERN.gegessen(b.dataset.d, rz, s_.auswahl, (rz.wege.find(w => w.vorbereitet) || rz.wege[0] || {}).id, b.dataset.m, 1, s_.extras || []);
+   s_.gegessen = true; ERN.speichern(); toast('Eingetragen.'); nochmal(); break; }
+  case 'abhaken': { const ab = S().einkauf.abgehakt; b.checked ? ab[v] = true : delete ab[v]; ERN.speichern(); nochmal(); break; }
+  case 'einkaufWeg': S().einkauf.extra = S().einkauf.extra.filter(x => x.id !== v); ERN.speichern(); nochmal(); break;
+  case 'einkaufTeilen': einkaufTeilen(); break;
+  case 'textEintragen': textEintragen(); break;
+  case 'diktat': { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = false;
+   b.textContent = '🎤 Ich höre zu …'; rec.onresult = ev => { U.text = (U.text ? U.text.trim() + ', ' : '') + ev.results[0][0].transcript; $('#freitext').value = U.text; schaetzungZeigen(); };
+   rec.onend = () => { b.textContent = '🎤 Diktieren'; }; rec.onerror = () => toast('Diktieren ging nicht – das 🎤 auf der Tastatur funktioniert immer.'); rec.start(); break; }
   case 'kueche': U.kueche = U.kueche === v ? null : v; nochmal(); break;
   case 'restEintragen': { const k = ERN_RESTAURANT.kuechen.find(x => x.id === b.dataset.k); restDlg(k, k.gut[+v]); break; }
   case 'extra': { const l = extrasVon(r), i = l.indexOf(v); i < 0 ? l.push(v) : l.splice(i, 1); U.extra[r.id] = l; nochmal(); break; }
@@ -545,7 +670,12 @@ document.addEventListener('input', e => {
  setzen(f, v);
  const box = $('#edNw'); if (box) box.innerHTML = nwKacheln(ERN.teilen(ERN.summe(editZutaten()), Math.max(1, +U.edit.portionen || 1)));
 });
-document.addEventListener('input', e => { if (e.target.id === 'edGrund') U.editGrund = e.target.value; });
+document.addEventListener('input', e => {
+ if (e.target.id === 'edGrund') U.editGrund = e.target.value;
+ if (e.target.id === 'freitext') { U.text = e.target.value; clearTimeout(U.tt); U.tt = setTimeout(schaetzungZeigen, 250); }
+ if (e.target.id === 'textMz') U.textMz = e.target.value;
+ if (e.target.id === 'textDatum') U.textDatum = e.target.value;
+});
 
 route();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});

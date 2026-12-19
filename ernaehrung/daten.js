@@ -6,7 +6,7 @@
    zu = Zucker (auch natürlicher, z. B. aus Obst). zz = zugesetzter Zucker: 'ja' oder 'pruefen'
    (oft zugesetzt, Etikett prüfen). e = Einheiten in Gramm (EL, TL, Stück …). ml zählt wie g. */
 const ERN_DATEN = {
-version: 2,
+version: 3,
 zutaten: [
  // Frühstück
  {id:'hafer_zart', name:'Haferflocken, zart', kcal:370, p:13.5, kh:58.7, f:7, bal:10, zu:0.7, e:{EL:8}},
@@ -395,7 +395,7 @@ booster: [
  {id:'huette', name:'+Hüttenkäse (200 g)', mahlzeiten:['fruehstueck','mittag'], zutaten:[{z:'huettenkaese', m:1, u:'Becher'}], kaufbar:true},
  {id:'haehnchen100', name:'+100 g Hähnchenbrust', mahlzeiten:['mittag','abend'], zutaten:[{z:'haehnchenbrust', m:100, u:'g'}]},
  {id:'pute', name:'+Putenbrust-Aufschnitt (100 g)', mahlzeiten:['mittag'], zutaten:[{z:'putenaufschnitt', m:1, u:'Packung'}], kaufbar:true},
- {id:'thunfisch', name:'+1 Dose Thunfisch natur', mahlzeiten:['mittag','abend'], zutaten:[{z:'thunfisch', m:1, u:'Dose'}], kaufbar:true},
+ {id:'thunfisch', name:'+1 Dose Thunfisch natur', mahlzeiten:['mittag'], zutaten:[{z:'thunfisch', m:1, u:'Dose'}], kaufbar:true},
  {id:'edamame', name:'+80 g Edamame', mahlzeiten:['mittag','abend'], zutaten:[{z:'edamame', m:80, u:'g'}]},
  {id:'skyrdip', name:'+Skyr-Dip (100 g)', mahlzeiten:['mittag','abend'], zutaten:[{z:'skyr', m:100, u:'g'}]},
  {id:'tofu', name:'+100 g Räuchertofu', mahlzeiten:['mittag','abend'], zutaten:[{z:'raeuchertofu', m:100, u:'g'}]},

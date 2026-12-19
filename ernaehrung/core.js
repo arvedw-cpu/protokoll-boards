@@ -83,6 +83,8 @@ function ergaenzen() {
  p.training ||= clone(TRAINING_START);
  p.mahlzeiten ||= 3;
  S.orte.restaurant ||= [];
+ S.plan ||= {};
+ S.einkauf ||= {abgehakt:{}, extra:[]};
  const zids = new Set(S.zutaten.map(z => z.id));
  ERN_DATEN.zutaten.forEach(z => { if (!zids.has(z.id)) S.zutaten.push(clone(z)); });
  const rids = new Set(S.rezepte.map(r => r.id).concat(S.geloescht || []));
@@ -265,6 +267,91 @@ function rezeptLoeschen(id) {
  speichern();
 }
 
+/* ---------- Wochenplan ---------- */
+const PLAN_MZ = ['fruehstueck', 'mittag', 'abend'];
+function wochenStart(d = new Date(), offset = 0) { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7 + offset * 7); return heute(x); }
+function wochenTage(start) { return [...Array(7)].map((_, i) => { const x = new Date(start + 'T12:00'); x.setDate(x.getDate() + i); return heute(x); }); }
+function slot(d, mz) { return (S.plan[d] || {})[mz] || null; }
+function planSetzen(d, mz, eintrag) {
+ if (eintrag) (S.plan[d] ||= {})[mz] = eintrag;
+ else if (S.plan[d]) { delete S.plan[d][mz]; if (!Object.keys(S.plan[d]).length) delete S.plan[d]; }
+ speichern();
+}
+// Eiweiß aufstocken, bis die Mahlzeit ungefähr ihr Ziel erreicht: erst eiweißreichere Variante, dann höchstens zwei Extras.
+// meiden = Extras, die gestern schon dran waren (für Abwechslung).
+function autoEiweiss(r, aus, meiden = []) {
+ const ziel = ziele().proMahlzeit - 5, ex = [];
+ aus = {...auswahlVon(r, aus)};
+ for (let i = 0; i < 3 && naehrwerte(r, aus).p < ziel; i++) { const t = tauschVorschlaege(r, aus)[0]; if (!t) break; aus[t.baustein.id] = t.option.id; }
+ for (let i = 0; i < 2 && naehrwerte(r, aus, ex).p < ziel; i++) {
+  const l = boosterFuer(r).filter(x => !ex.includes(x.b.id) && !meiden.includes(x.b.id)).slice(0, 3);
+  if (!l.length) break;
+  ex.push(l[Math.floor(Math.random() * l.length)].b.id);
+ }
+ return {auswahl:aus, extras:ex};
+}
+function planEintrag(r, zufall, meiden) {
+ const e = autoEiweiss(r, zufall ? ueberrasch(r) : auswahlVon(r), meiden);
+ return {rezeptId:r.id, ...e};
+}
+function planNaehrwerte(d) {
+ const o = leer();
+ PLAN_MZ.forEach(mz => { const s_ = slot(d, mz), r = s_ && rezept(s_.rezeptId); if (r) { const nw = naehrwerte(r, s_.auswahl, s_.extras); NW.forEach(k => o[k] += nw[k]); } });
+ return o;
+}
+// Leere Plätze füllen: Abwechslung (nicht dasselbe wie am Vortag), gut bewertete Rezepte öfter, Varianten gewürfelt.
+function planFuellen(tage) {
+ const schnitt = r => { const b = r.bewertungen.slice(-5); return b.length ? b.reduce((s_, x) => s_ + x.sterne, 0) / b.length : 3.5; };
+ tage.forEach((d, i) => PLAN_MZ.forEach(mz => {
+  if (slot(d, mz)) return;
+  const kand = S.rezepte.filter(r => r.mahlzeit === mz && !r.gekauft && r.wege.length);
+  if (!kand.length) return;
+  const gestern = i > 0 ? slot(tage[i - 1], mz) : null;
+  const gew = kand.map(r => schnitt(r) * (gestern && gestern.rezeptId === r.id && kand.length > 1 ? 0.15 : 1));
+  let x = Math.random() * gew.reduce((a, b) => a + b, 0), r = kand[kand.length - 1];
+  for (let k = 0; k < kand.length; k++) { x -= gew[k]; if (x <= 0) { r = kand[k]; break; } }
+  (S.plan[d] ||= {})[mz] = planEintrag(r, true, gestern ? gestern.extras || [] : []);
+ }));
+ speichern();
+}
+
+/* ---------- Einkaufsliste ---------- */
+const KATEGORIEN = [
+ ['Obst & Gemüse', ['mandarine','apfel','birne','kiwi','heidelbeeren','suesskartoffel','brokkoli','kuerbis','blumenkohl','rote_bete','karotte','spinat','gurke','radieschen','rotkohl','avocado','zucchini','paprika','zuckerschoten','champignons','aubergine','ingwer','knoblauch','kraeuter','sojasprossen','zitronensaft']],
+ ['Kühlregal', ['magerquark','skyr','huettenkaese','ei','feta','raeuchertofu','tofu','hummus','kimchi','putenaufschnitt']],
+ ['Fleisch & Fisch', ['haehnchenbrust','garnelen','rinderhack','rind_huefte']],
+ ['Tiefkühl', ['edamame']],
+ ['Getreide, Hülsenfrüchte & Dosen', ['hafer_zart','hafer_kernig','dinkel_gekocht','linsen_schwarz','quinoa_gekocht','vollkornreis_gekocht','bulgur_gekocht','vollkornreis_roh','reis_roh','kichererbsen','bambus','kokosmilch','kokosmilch_light','thunfisch']],
+ ['Nüsse & Saaten', ['leinsamen','walnuss','kuerbiskerne','sesam_schwarz','tahin']],
+ ['Vorrat (nur prüfen)', ['olivenoel','rapsoel','sesamoel','zimt','gewuerze','gemuesebruehe','paste_rot','paste_gruen','paste_gelb','fischsauce','sojasauce','gochujang']],
+];
+const GEGART = {dinkel_gekocht:2.5, linsen_schwarz:2.2, quinoa_gekocht:2.8, vollkornreis_gekocht:2.5, bulgur_gekocht:2.5}; // gekocht ÷ Faktor = trocken einkaufen
+function einkaufsliste(tage) {
+ const g = {}, fertig = {};
+ tage.forEach(d => PLAN_MZ.forEach(mz => {
+  const s_ = slot(d, mz), r = s_ && rezept(s_.rezeptId); if (!r || s_.gegessen) return;
+  if (r.gekauft) { fertig[r.id] = (fertig[r.id] || 0) + 1; return; }
+  zutatenListe(r, s_.auswahl, s_.extras).forEach(e => { if (e.z === 'wasser') return; g[e.z] = (g[e.z] || 0) + gramm(e) / r.portionen; });
+ }));
+ const gruppen = KATEGORIEN.map(([name, ids]) => ({name, posten:[]})).concat([{name:'Sonstiges', posten:[]}]);
+ Object.entries(g).forEach(([id, menge]) => {
+  const z = zutat(id); if (!z) return;
+  const i = KATEGORIEN.findIndex(([, ids]) => ids.includes(id));
+  gruppen[i < 0 ? gruppen.length - 1 : i].posten.push({id, name:z.name, g:menge, roh:GEGART[id] ? menge / GEGART[id] : null, z});
+ });
+ gruppen.forEach(gr => gr.posten.sort((a, b) => a.name.localeCompare(b.name, 'de')));
+ return {gruppen:gruppen.filter(gr => gr.posten.length), fertig:Object.entries(fertig).map(([id, n]) => ({rezept:rezept(id), n}))};
+}
+// Lesbare Einkaufsmenge: Stück, Dosen usw. wenn sinnvoll, sonst Gramm.
+function einkaufsMenge(p) {
+ if (p.z.id === 'gewuerze') return '';
+ if (p.roh) return `${Math.ceil(p.roh / 10) * 10} g trocken (≈ ${Math.round(p.g / 10) * 10} g gekocht)`;
+ const e = p.z.e || {}, u = ['Stück','Stück (klein)','Knolle','Dose','Packung','Becher','Kopf'].find(k => e[k]);
+ if (u && !/^EL|^TL/.test(u)) { const n = Math.ceil(p.g / e[u] * 2) / 2; return `${n.toLocaleString('de-DE')} ${u}${n > 1 && u === 'Dose' ? 'n' : ''} (≈ ${Math.round(p.g)} g)`; }
+ if (p.g < 30 && e.EL) return `${Math.ceil(p.g / e.EL)} EL`;
+ return `${p.g >= 1000 ? (Math.round(p.g / 100) / 10).toLocaleString('de-DE') + ' kg' : Math.ceil(p.g / 10) * 10 + ' g'}`;
+}
+
 /* ---------- Sicherung ---------- */
 function exportieren() { S.gesichert = new Date().toISOString(); speichern(); return JSON.stringify(S, null, 1); }
 function importieren(text) {
@@ -274,7 +361,8 @@ function importieren(text) {
 }
 function zuruecksetzen() { S = neuerZustand(); ergaenzen(); speichern(); return S; }
 
-return {ORTE, GERAETE, MAHLZEITEN, ZEITEN, ALLTAG, INTENSITAET, WOCHENTAGE, NW, trainingKcal, booster, boosterFuer, tauschVorschlaege, clone, uid, heute,
+return {PLAN_MZ, wochenStart, wochenTage, slot, planSetzen, planEintrag, planNaehrwerte, planFuellen, autoEiweiss, einkaufsliste, einkaufsMenge,
+ ORTE, GERAETE, MAHLZEITEN, ZEITEN, ALLTAG, INTENSITAET, WOCHENTAGE, NW, trainingKcal, booster, boosterFuer, tauschVorschlaege, clone, uid, heute,
  laden, speichern, get S() { return S; },
  zutat, einheiten, gramm, summe, teilen, rezept, standardAuswahl, auswahlVon, zutatenListe, naehrwerte, zuckerHinweise, variantenText, ueberrasch,
  verfuegbareGeraete, passendeWege, mahlzeitJetzt, ziele, tag, tagSumme, eintragen, gegessen, austragen,
