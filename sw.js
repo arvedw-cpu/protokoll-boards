@@ -1,8 +1,8 @@
 // Offline-Betrieb: App-Dateien zwischenspeichern. Bei Netz immer die neueste Version holen.
-const CACHE='boards-v7';
+const CACHE='boards-v8';
 const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
   'protokoll/index.html','protokoll/mobil.html','protokoll/core.js','terminplan/index.html','terminplan/mobil.html','terminplan/core.js',
-  'ernaehrung/','ernaehrung/index.html','ernaehrung/app.js','ernaehrung/core.js','ernaehrung/daten.js','ernaehrung/restaurant.js','ernaehrung/schaetzer.js','ernaehrung/sport.js','ernaehrung/manifest.webmanifest'];
+  'ernaehrung/','ernaehrung/index.html','ernaehrung/app.js','ernaehrung/core.js','ernaehrung/daten.js','ernaehrung/restaurant.js','ernaehrung/schaetzer.js','ernaehrung/sport.js','ernaehrung/ziele.js','ernaehrung/manifest.webmanifest'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
 self.addEventListener('fetch',e=>{

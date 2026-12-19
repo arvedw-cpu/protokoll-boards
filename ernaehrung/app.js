@@ -54,12 +54,13 @@ function mengeText(e, faktor) {
 /* ---------- Router ---------- */
 function route() {
  const h = (location.hash || '#/jetzt').slice(2).split('/');
- const tab = {jetzt:'jetzt', erzaehlen:'heute', sport:'heute', woche:'woche', einkauf:'woche', rezepte:'rezepte', r:'rezepte', e:'rezepte', v:'rezepte', heute:'heute', mehr:'mehr', zutaten:'mehr', z:'mehr'}[h[0]] || 'jetzt';
+ ERN_ZIELE.init(S());
+ const tab = {ziele:'ziele', einheit:'ziele', ztest:'ziele', jetzt:'jetzt', erzaehlen:'heute', sport:'heute', woche:'woche', einkauf:'woche', rezepte:'rezepte', r:'rezepte', e:'rezepte', v:'rezepte', heute:'heute', mehr:'mehr', zutaten:'mehr', z:'mehr'}[h[0]] || 'jetzt';
  document.querySelectorAll('nav.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
- $('#zur').hidden = !['r','e','v','zutaten','z','einkauf','erzaehlen','sport'].includes(h[0]);
+ $('#zur').hidden = !['r','e','v','zutaten','z','einkauf','erzaehlen','sport','einheit','ztest'].includes(h[0]);
  $('#kopf').innerHTML = '';
  $('#main').className = '';
- const f = {jetzt:vJetzt, erzaehlen:vErzaehlen, sport:vSport, woche:vWoche, einkauf:vEinkauf, rezepte:vRezepte, r:vRezept, e:vEdit, v:vVerlauf, heute:vHeute, mehr:vMehr, zutaten:vZutaten, z:vZutat}[h[0]] || vJetzt;
+ const f = {ziele:vZiele, einheit:vEinheit, ztest:vZtest, jetzt:vJetzt, erzaehlen:vErzaehlen, sport:vSport, woche:vWoche, einkauf:vEinkauf, rezepte:vRezepte, r:vRezept, e:vEdit, v:vVerlauf, heute:vHeute, mehr:vMehr, zutaten:vZutaten, z:vZutat}[h[0]] || vJetzt;
  f(...h.slice(1).map(decodeURIComponent));
 }
 function titel(t) { $('#titel').textContent = t; document.title = t + ' · Essen'; }
@@ -77,6 +78,7 @@ function vJetzt() {
  $('#main').innerHTML = `
  <div class="grid2" style="margin-bottom:12px"><a class="treffer" href="#/erzaehlen" style="border-color:var(--acc);margin:0"><b>🎙️ Essen erzählen</b><div class="meta"><span>Diktieren – die App schätzt die Nährwerte</span></div></a>
  <a class="treffer" href="#/sport" style="border-color:var(--acc);margin:0"><b>🏃 Sport erzählen</b><div class="meta"><span>z. B. „40 Min. joggen, 380 kcal“</span></div></a></div>
+ ${einheitLink()}
  ${heutePlanHtml(true)}
  <div class="karte lage">
   <h3>Wo bist du?</h3>${chips('ort', ERN.ORTE, L.ort)}
@@ -555,6 +557,109 @@ function sportKarte(d) {
   : `<p class="mute klein" style="margin:8px 0 0">Noch nichts erzählt${ERN.ziele(d).training.length ? ' – bis dahin zählt das geplante Training' : ''}.</p>`}</div>`;
 }
 
+/* ---------- Ziele: Handstand, Beweglichkeit, Kraft, Bauchumfang ---------- */
+const ZT = id => ERN_ZIELE.TESTS[id];
+const wertText = (id, w) => w == null ? '–' : ZT(id).einheit === 's' && w >= 60 ? `${zahl(Math.floor(w / 60))}:${String(Math.round(w % 60)).padStart(2, '0')} min` : `${zahl(w)} ${ZT(id).einheit}`;
+function tageSeit(d) { return Math.round((new Date(ERN.heute() + 'T12:00') - new Date(d + 'T12:00')) / 864e5); }
+function einheitLink() {
+ const e = ERN_ZIELE.einheit(), l = S().ziele.einheiten, heute = l.some(x => x.datum === ERN.heute());
+ return `<a class="treffer" href="#/einheit" style="margin:0 0 12px"><b>🤸 ${heute ? 'Heute schon trainiert ✓' : `Trainingseinheit · ${e.min} Min.`}</b><div class="meta"><span>${esc(e.ort)} · ${esc(e.bloecke[1].name.replace('Handstand · ', 'Handstand '))}</span></div></a>`;
+}
+function testBalken(id, soll) {
+ const t = ZT(id), b = ERN_ZIELE.bester(id), ok = ERN_ZIELE.erfuellt(id, soll);
+ let pz;
+ if (b == null) pz = 0; else if (t.hoch) pz = Math.min(100, b / soll * 100); else pz = ok ? 100 : Math.max(5, 100 - (b - soll) * 8);
+ const ziel = t.hoch ? wertText(id, soll) : soll === 0 ? 'am Boden' : `≤ ${soll} cm`;
+ return `<div class="balken"><div class="k"><span>${ok ? '✓ ' : ''}${esc(t.name)}</span><span class="mute">${b == null ? 'noch nicht getestet' : wertText(id, b)} / ${ziel}</span></div><div class="s"><i style="width:${r0(pz)}%"></i></div></div>`;
+}
+function vZiele() {
+ titel('Ziele');
+ const Z = S().ziele, e = ERN_ZIELE.einheit(), p = S().profil;
+ const woche = Z.einheiten.filter(x => tageSeit(x.datum) < 7).length;
+ const letzte = Object.values(Z.tests).flat().map(x => x.datum).sort().pop();
+ const bauch = Z.bauch.slice().sort((a, b) => a.datum < b.datum ? -1 : 1), bl = bauch[bauch.length - 1], bz = r1(p.groesse * 0.5);
+ $('#main').innerHTML = `
+ <a class="treffer" href="#/einheit" style="border-color:var(--acc)"><b>🤸 Heutige Einheit · ${e.min} Minuten</b>
+  <div class="meta"><span>${ERN_ZIELE.winter() ? '❄️' : '☀️'} ${esc(e.ort)}</span><span>10 Min. Warm-up</span><span>Kraft ${e.tagB ? 'B' : 'A'}</span></div>
+  <div class="mute klein" style="margin-top:4px">Diese Woche: ${woche} ${woche === 1 ? 'Einheit' : 'Einheiten'} · Plan: 2 pro Woche neben Animal Flow</div></a>
+ ${ERN_ZIELE.ZIELE.map(z => { const i = ERN_ZIELE.stufe(z), fertig = i >= z.stufen.length, st = z.stufen[Math.min(i, z.stufen.length - 1)];
+  return `<div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">${z.icon} ${esc(z.name)}</h2><span class="badge">Ziel ${z.prio}</span></div>
+  ${z.fuer ? `<p class="mute klein" style="margin:4px 0 0">${esc(z.fuer)}</p>` : ''}
+  <h3>${fertig ? '🏆 Alle Stufen geschafft!' : `Stufe ${i + 1} von ${z.stufen.length}: ${esc(st.name)}`}</h3>
+  ${fertig ? '' : `<p class="klein" style="margin:0 0 4px">Ziel: ${esc(st.ziel)}</p>${Object.entries(st.krit).map(([t, v]) => testBalken(t, v)).join('')}`}
+  <details><summary class="klein">Alle Stufen</summary><ol class="klein" style="margin:6px 0 0;padding-left:20px">${z.stufen.map((x, j) => `<li style="${j < i ? 'color:var(--mute)' : ''}">${j < i ? '✓ ' : j === i ? '👉 ' : ''}<b>${esc(x.name)}</b> – ${esc(x.ziel)}</li>`).join('')}</ol></details></div>`; }).join('')}
+ <div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">📏 Tests</h2><a class="klein" href="#/ztest" style="color:var(--acc);font-weight:600">＋ Ergebnis erzählen</a></div>
+  <p class="mute klein" style="margin:6px 0 0">${letzte ? `Letzter Test vor ${tageSeit(letzte)} ${tageSeit(letzte) === 1 ? 'Tag' : 'Tagen'}. ` : ''}Alle zwei Wochen am Ende einer Einheit testen, ausgeruht und ohne Druck. Die Stufen schalten sich mit deinen Bestwerten automatisch weiter.</p>
+  ${!(Z.tests.ballen || []).length ? `<div class="hinweis">🔎 Miss beim nächsten Mal in der Vorbeuge, wie viele Zentimeter <b>die Handballen</b> noch vom Boden entfernt sind – das ist dein Startwert für „Hände flach“.</div>` : ''}
+  <details><summary class="klein">Alle Testwerte</summary>${Object.keys(ERN_ZIELE.TESTS).filter(id => (Z.tests[id] || []).length).map(id => `<h3>${esc(ZT(id).name)}</h3>${Z.tests[id].map((x, i) => [x, i]).reverse().map(([x, i]) => `<div class="eintrag"><div class="t">${wertText(id, x.wert)}<small>${datumText(x.datum)}</small></div><button class="klein danger" data-a="testWeg" data-t="${id}" data-v="${i}" aria-label="Löschen">✕</button></div>`).join('')}`).join('')}</details></div>
+ <div class="karte"><h2>Bauchumfang</h2>
+  <p class="mute klein" style="margin:4px 0 8px">Besser als das Gewicht: Wenn Muskeln wachsen und Fett schwindet, bleibt die Waage gleich – der Bauch wird trotzdem schmaler. Gesund ist ein Bauchumfang unter der halben Körpergröße, bei dir also <b>unter ${bz} cm</b>.</p>
+  ${bl ? `<div class="nw" style="grid-template-columns:1fr 1fr 1fr"><div><b>${r1(bl.cm)} cm</b><small>${datumText(bl.datum)}</small></div><div><b>${(bl.cm / p.groesse).toLocaleString('de-DE', {maximumFractionDigits:2})}</b><small>Taille ÷ Größe (Ziel &lt; 0,5)</small></div>
+   <div><b>${bauch.length > 1 ? `${bl.cm - bauch[0].cm > 0 ? '+' : ''}${r1(bl.cm - bauch[0].cm)} cm` : '–'}</b><small>${bauch.length > 1 ? 'seit ' + datumText(bauch[0].datum) : 'Verlauf ab 2. Messung'}</small></div></div>` : ''}
+  <div class="grid2" style="margin-top:10px"><label>Umfang in cm<input id="bauchCm" type="number" inputmode="decimal" step="0.5" placeholder="z. B. 92"></label><label>Tag<input id="bauchDatum" type="date" value="${ERN.heute()}"></label></div>
+  <button class="pri" style="width:100%;margin-top:10px" data-a="bauchEintragen">Messung eintragen</button>
+  <details style="margin-top:8px"><summary class="klein">So misst du richtig</summary><ul class="klein" style="margin:6px 0 0;padding-left:20px"><li>Einmal pro Woche, morgens nüchtern, nach der Toilette.</li><li>Stehend, Maßband waagerecht auf Höhe des Bauchnabels, ohne einzuschnüren.</li><li>Locker ausatmen, Bauch nicht einziehen – dann ablesen.</li><li>Auf Wochentrends schauen: ±1 cm von Tag zu Tag sind normal.</li></ul></details>
+  ${bauch.length > 1 ? `<details style="margin-top:6px"><summary class="klein">Alle Messungen</summary>${Z.bauch.map((x, i) => [x, i]).sort((a, b) => a[0].datum < b[0].datum ? 1 : -1).map(([x, i]) => `<div class="eintrag"><div class="t">${r1(x.cm)} cm<small>${datumText(x.datum)}</small></div><button class="klein danger" data-a="bauchWeg" data-v="${i}" aria-label="Löschen">✕</button></div>`).join('')}</details>` : ''}
+ </div>`;
+}
+function bauchEintragen() {
+ const cm = +String($('#bauchCm').value).replace(',', '.'), d = $('#bauchDatum').value || ERN.heute();
+ if (!(cm > 40 && cm < 200)) { toast('Bitte den Umfang in Zentimetern eingeben.'); return; }
+ const Z = S().ziele; Z.bauch = Z.bauch.filter(x => x.datum !== d); Z.bauch.push({datum:d, cm}); ERN.speichern();
+ toast('Messung gespeichert.'); const y = scrollY; route(); scrollTo(0, y);
+}
+function vEinheit() {
+ const e = ERN_ZIELE.einheit(); titel(`Einheit · ${e.min} Minuten`);
+ U.haken ||= {};
+ $('#main').innerHTML = `
+ <p class="mute klein">${ERN_ZIELE.winter() ? '❄️' : '☀️'} ${esc(e.ort)}. Haken setzen, was du gemacht hast – Antippen einer Übung zeigt, worauf es ankommt.</p>
+ ${e.bloecke.map((bl, bi) => `<div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">${esc(bl.name)}</h2><span class="badge">${bl.min} Min.</span></div>
+  ${bl.uebungen.map(u => { const k = bi + ':' + u.id, an = !!U.haken[k]; return `<div class="ueb ${an ? 'fertig' : ''}"><button class="haken" data-a="uebHaken" data-v="${k}" aria-pressed="${an}" aria-label="Erledigt">✓</button>
+   <details class="weit"><summary><b>${esc(u.name)}</b> <span class="mute klein">${esc(u.dosis)}</span></summary><p class="klein" style="margin:4px 0 0">${esc(u.tipp)}</p></details></div>`; }).join('')}</div>`).join('')}
+ <div class="karte"><div id="einheitStand" class="mute klein"></div>
+  <label style="margin-top:8px">Dauer in Minuten<input id="einheitMin" type="number" inputmode="numeric" value="${e.min}"></label>
+  <button class="pri" style="width:100%;margin-top:10px" data-a="einheitFertig">✓ Einheit erledigt</button>
+  <p class="mute klein" style="margin-top:8px">Wird als Sport eingetragen und zählt dann statt des geplanten Frühsports im Tagesziel. ${S().ziele.einheiten.length % 4 === 3 ? '<b>Heute ist ein guter Tag für Tests</b> – am Ende kurz deine Werte messen.' : ''}</p></div>`;
+ einheitFortschritt();
+}
+function einheitFortschritt() {
+ const n = $('#main').querySelectorAll('.ueb').length, f = $('#main').querySelectorAll('.ueb.fertig').length, box = $('#einheitStand');
+ if (box) box.textContent = `${f} von ${n} Übungen erledigt`;
+}
+function einheitFertig() {
+ const e = ERN_ZIELE.einheit(), min = +$('#einheitMin').value || e.min, d = ERN.heute();
+ const kcal = ERN.trainingKcal({met:5, min}, S().profil.gewicht);
+ const gemacht = e.bloecke.flatMap((bl, bi) => bl.uebungen.filter(u => U.haken[bi + ':' + u.id]).map(u => u.name));
+ ERN.sportEintragen(d, {name:'Trainingseinheit Handstand, Beweglichkeit, Kraft', text:gemacht.join(', '), kcal, posten:[{name:'Trainingseinheit', wert:min, einheit:'min', kcal}]});
+ S().ziele.einheiten.push({datum:d, min, tagB:e.tagB, uebungen:gemacht}); ERN.speichern(); U.haken = {};
+ toast(`Stark! ${kcal} kcal eingetragen.`); location.hash = '#/ziele';
+}
+function vZtest() {
+ titel('Testergebnis erzählen');
+ $('#main').innerHTML = `<div class="karte">
+  <label>Was hast du geschafft?<textarea id="zieltext" rows="4" placeholder="z. B. Handstand an der Wand 35 Sekunden, Handballen noch 3 cm, 4 Klimmzüge">${esc(U.zielText || '')}</textarea></label>
+  ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="klein" data-a="diktat" data-ziel="zieltext" style="margin-top:8px">🎤 Diktieren</button>` : ''}
+  <p class="mute klein" style="margin:8px 0 0">Erkannt werden: ${Object.values(ERN_ZIELE.TESTS).map(t => esc(t.name)).join(' · ')}.</p></div>
+ <div id="zielErgebnis"></div>`;
+ zielTestZeigen();
+}
+function zielTestZeigen() {
+ const box = $('#zielErgebnis'); if (!box) return;
+ const l = U.zielErkannt = ERN_ZIELE.erkennen(U.zielText || '');
+ box.innerHTML = !l.length ? `<div class="leer">Sobald du etwas schreibst, erscheinen hier die erkannten Werte.</div>`
+  : `<div class="karte"><h2>Erkannt</h2>${l.map((x, i) => { const b = ERN_ZIELE.bester(x.id), neu = b == null || (ZT(x.id).hoch ? x.wert > b : x.wert < b);
+   return `<div class="eintrag"><div class="t">${esc(x.name)}${neu ? ' <span class="badge">🎉 Bestwert</span>' : ''}<small>bisher bester: ${wertText(x.id, b)}</small></div>
+   <input type="number" inputmode="decimal" step="any" style="width:76px" id="zt_${i}" value="${x.wert}"><span class="mute klein">${esc(x.einheit)}</span></div>`; }).join('')}
+  <button class="pri" style="width:100%;margin-top:12px" data-a="zielTestEintragen">✓ Eintragen</button></div>`;
+}
+function zielTestEintragen() {
+ const d = ERN.heute(), vorher = ERN_ZIELE.ZIELE.map(z => ERN_ZIELE.stufe(z));
+ U.zielErkannt.forEach((x, i) => { const v = +String($('#zt_' + i).value).replace(',', '.'); if (v >= 0 && $('#zt_' + i).value !== '') ERN_ZIELE.testEintragen(x.id, v, d); });
+ ERN.speichern(); U.zielText = '';
+ const auf = ERN_ZIELE.ZIELE.filter((z, i) => ERN_ZIELE.stufe(z) > vorher[i]);
+ toast(auf.length ? `🎉 Nächste Stufe: ${auf.map(z => z.name).join(', ')}!` : 'Testwerte gespeichert.'); location.hash = '#/ziele';
+}
+
 /* ---------- Wochenplan ---------- */
 function slotHtml(d, mz, kompakt) {
  const s_ = ERN.slot(d, mz), r = s_ && ERN.rezept(s_.rezeptId);
@@ -662,6 +767,12 @@ document.addEventListener('click', e => {
   case 'einkaufWeg': S().einkauf.extra = S().einkauf.extra.filter(x => x.id !== v); ERN.speichern(); nochmal(); break;
   case 'einkaufTeilen': einkaufTeilen(); break;
   case 'textEintragen': textEintragen(); break;
+  case 'uebHaken': { const h = U.haken ||= {}; h[v] = !h[v]; b.setAttribute('aria-pressed', h[v]); b.closest('.ueb').classList.toggle('fertig', h[v]); einheitFortschritt(); break; }
+  case 'einheitFertig': einheitFertig(); break;
+  case 'zielTestEintragen': zielTestEintragen(); break;
+  case 'bauchEintragen': bauchEintragen(); break;
+  case 'bauchWeg': if (confirm('Diese Messung löschen?')) { S().ziele.bauch.splice(+v, 1); ERN.speichern(); nochmal(); } break;
+  case 'testWeg': if (confirm('Diesen Testwert löschen?')) { S().ziele.tests[b.dataset.t].splice(+v, 1); ERN.speichern(); nochmal(); } break;
   case 'sportEintragen': sportEintragen(); break;
   case 'sportWeg': if (confirm('Diesen Sport-Eintrag löschen?')) { ERN.sportAustragen(U.datum, v); nochmal(); } break;
   case 'postenWeg': case 'postenZurueck': { const ed = U.edits[b.dataset.typ]; (ed[b.dataset.sig] ||= {}).weg = a === 'postenWeg'; ergebnisNeu(b.dataset.typ); break; }
@@ -670,8 +781,8 @@ document.addEventListener('click', e => {
    const st = schritt(typ, p), w = Math.max(0, Math.round((p.wert + (a === 'mengePlus' ? st : -st)) * 100) / 100);
    (U.edits[typ][p.sig] ||= {}).wert = w; ergebnisNeu(typ); break; }
   case 'diktat': { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = false;
-   const sp = b.dataset.ziel === 'sporttext', feld = sp ? 'sportText' : 'text';
-   b.textContent = '🎤 Ich höre zu …'; rec.onresult = ev => { U[feld] = (U[feld] ? U[feld].trim() + ', ' : '') + ev.results[0][0].transcript; $(sp ? '#sporttext' : '#freitext').value = U[feld]; sp ? sportZeigen() : schaetzungZeigen(); };
+   const z_ = b.dataset.ziel || 'freitext', feld = {sporttext:'sportText', zieltext:'zielText', freitext:'text'}[z_];
+   b.textContent = '🎤 Ich höre zu …'; rec.onresult = ev => { U[feld] = (U[feld] ? U[feld].trim() + ', ' : '') + ev.results[0][0].transcript; $('#' + z_).value = U[feld]; ({sporttext:sportZeigen, zieltext:zielTestZeigen, freitext:schaetzungZeigen})[z_](); };
    rec.onend = () => { b.textContent = '🎤 Diktieren'; }; rec.onerror = () => toast('Diktieren ging nicht – das 🎤 auf der Tastatur funktioniert immer.'); rec.start(); break; }
   case 'kueche': U.kueche = U.kueche === v ? null : v; nochmal(); break;
   case 'restEintragen': { const k = ERN_RESTAURANT.kuechen.find(x => x.id === b.dataset.k); restDlg(k, k.gut[+v]); break; }
@@ -760,6 +871,7 @@ document.addEventListener('input', e => {
  if (e.target.id === 'textMz') U.textMz = e.target.value;
  if (e.target.id === 'sporttext') { U.sportText = e.target.value; clearTimeout(U.tt); U.tt = setTimeout(sportZeigen, 250); }
  if (e.target.id === 'sportDatum') U.sportDatum = e.target.value;
+ if (e.target.id === 'zieltext') { U.zielText = e.target.value; clearTimeout(U.tt); U.tt = setTimeout(zielTestZeigen, 250); }
  if (e.target.id === 'textDatum') U.textDatum = e.target.value;
 });
 
