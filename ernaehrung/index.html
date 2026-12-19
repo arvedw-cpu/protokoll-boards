@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e7d4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Essen">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon-192.png">
+<title>Essen</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f1f2ee,#121413);--ink:light-dark(#18201b,#e9ece9);--mute:light-dark(#5d6660,#a3aaa5);
+--card:light-dark(#fff,#1d211e);--line:light-dark(#dde0da,#323833);--btn:light-dark(#eef0eb,#262b27);
+--acc:light-dark(#2e7d4f,#6cc58f);--acc2:light-dark(#e3f1e8,#1d3426);--warn:light-dark(#9a5a00,#f0b04a);--warnbg:light-dark(#fff4d6,#2e2715);
+--red:light-dark(#c0262d,#ff6b70);--note:light-dark(#fff8c9,#2c2a18);
+--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--btn);border-radius:10px;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0f1a13);font-weight:650}
+button.link{background:none;border:0;color:var(--acc);padding:0 4px;min-height:36px;font-weight:600}
+button.danger{color:var(--red)}
+button.klein{min-height:36px;padding:0 10px;font-size:14px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:0 10px;font-size:16px;width:100%}
+textarea{padding:10px;resize:vertical;min-height:88px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+label>input,label>select,label>textarea{color:var(--ink)}
+h1{font-size:22px;margin:0}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:15px;margin:14px 0 6px;color:var(--mute);font-weight:650}
+p{margin:0 0 8px}
+.mute{color:var(--mute)}
+.klein{font-size:14px}
+
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) calc(14px + var(--sr)) 8px calc(14px + var(--sl));display:flex;align-items:center;gap:8px;min-height:56px}
+header h1{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .zur{min-width:44px;padding:0;font-size:22px;background:none;border:0}
+main{max-width:760px;margin:0 auto;padding:12px calc(12px + var(--sr)) calc(96px + var(--sb)) calc(12px + var(--sl))}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:0 var(--sr) var(--sb) var(--sl)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
+nav.tabs a span{font-size:21px;line-height:1}
+nav.tabs a[aria-current=page]{color:var(--acc)}
+
+.karte{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;border-radius:19px;padding:0 13px;font-size:15px;background:var(--btn)}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0f1a13);font-weight:600}
+.zeile{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zeile>.weit{flex:1}
+.lage h3:first-child{margin-top:0}
+
+.treffer{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;color:inherit;text-decoration:none}
+.treffer b{display:block;font-size:16.5px}
+.treffer .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--mute);margin-top:3px}
+.badge{display:inline-block;font-size:12.5px;font-weight:650;border-radius:6px;padding:1px 7px;background:var(--acc2);color:var(--acc)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}
+.badge.note{background:var(--note);color:var(--ink)}
+
+.nw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.nw div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.nw b{display:block;font-size:19px}
+.nw small{color:var(--mute);font-size:12.5px}
+.hinweis{background:var(--warnbg);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:14.5px;margin-top:10px}
+.hinweis.gut{background:var(--acc2)}
+
+.notiz{background:var(--note);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.notiz p{margin:0 0 6px}
+.notiz .zeile{gap:4px}
+
+ol.schritte{padding-left:22px;margin:8px 0 0}
+ol.schritte li{margin-bottom:8px}
+ol.schritte li::marker{color:var(--acc);font-weight:700}
+ul.zut{list-style:none;padding:0;margin:0}
+ul.zut li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+ul.zut li:last-child{border:0}
+ul.zut .m{flex:0 0 118px;color:var(--mute);text-align:right}
+.bst{margin-bottom:10px}
+.bst>small{display:block;color:var(--mute);font-size:13px;margin-bottom:4px}
+
+.aktion{position:fixed;left:0;right:0;bottom:calc(56px + var(--sb));z-index:4;display:flex;gap:8px;padding:8px calc(12px + var(--sr)) 8px calc(12px + var(--sl));background:linear-gradient(transparent,var(--bg) 30%)}
+.aktion button{flex:1}
+.mitaktion{padding-bottom:calc(160px + var(--sb))}
+
+.balken{margin:8px 0}
+.balken .k{display:flex;justify-content:space-between;font-size:14px}
+.balken .s{height:10px;border-radius:5px;background:var(--btn);overflow:hidden;margin-top:3px}
+.balken .s i{display:block;height:100%;background:var(--acc);border-radius:5px}
+.balken.ueber .s i{background:var(--warn)}
+.eintrag{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.eintrag:last-child{border:0}
+.eintrag .t{flex:1}
+.eintrag small{display:block;color:var(--mute);font-size:13px}
+table.woche{width:100%;border-collapse:collapse;font-size:14px}
+table.woche td,table.woche th{padding:5px 4px;text-align:right;border-bottom:1px solid var(--line)}
+table.woche td:first-child,table.woche th:first-child{text-align:left}
+
+.sterne{display:flex;gap:4px}
+.sterne button{font-size:26px;min-width:44px;padding:0;background:none;border:0;color:var(--line)}
+.sterne button.an{color:#e8a500}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+
+/* Editor */
+.ed-zut{display:grid;grid-template-columns:minmax(0,1fr) 70px 104px 36px;gap:6px;margin-bottom:6px;align-items:center}
+.ed-zut .t{grid-column:1/4}
+.ed-zut button{min-height:36px;padding:0}
+.ed-box{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg)}
+.ed-box .ed-box{background:var(--card)}
+.check{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:15px;min-height:36px}
+.check input{width:20px;min-height:20px}
+
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 40px)}
+dialog::backdrop{background:#0008}
+dialog form{padding:16px;display:flex;flex-direction:column;gap:12px}
+dialog .knoepfe{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:calc(140px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;z-index:20;font-size:15px;max-width:90vw}
+.eintrag a,.hinweis a{color:var(--acc);font-weight:600}
+.leer{text-align:center;color:var(--mute);padding:20px 10px}
+</style>
+</head>
+<body>
+<header><button class="zur" id="zur" hidden aria-label="Zurück">‹</button><h1 id="titel">Essen</h1><span id="kopf"></span></header>
+<main id="main"></main>
+<nav class="tabs">
+ <a href="#/jetzt" data-tab="jetzt"><span>🍽️</span>Jetzt</a>
+ <a href="#/rezepte" data-tab="rezepte"><span>📖</span>Rezepte</a>
+ <a href="#/heute" data-tab="heute"><span>📊</span>Heute</a>
+ <a href="#/mehr" data-tab="mehr"><span>⚙️</span>Mehr</a>
+</nav>
+<dialog id="dlg"></dialog>
+<input type="file" id="datei" accept=".json,application/json" hidden>
+<script src="daten.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

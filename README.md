@@ -9,12 +9,16 @@ Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansi
 |---|---|---|
 | Protokoll-Board | `protokoll/index.html` | `protokoll/mobil.html` |
 | Terminplan | `terminplan/index.html` | `terminplan/mobil.html` |
+| Essen (Ernährung) | `ernaehrung/index.html` (eine Ansicht für beide) | |
 
 `protokoll/` und `terminplan/` öffnen auf dem Handy automatisch die Handy-Ansicht. Mit `?desktop` (z. B. `protokoll/index.html?desktop`) bleibt die Desktop-Ansicht.
 
 ## Aufbau: ein Kern je App
 - `protokoll/core.js`: Daten, Speicher, Erkennung von Owner und Termin, Hervorhebungen und Protokolltext. Beide Ansichten des Protokoll-Boards nutzen diese Datei.
 - `terminplan/core.js`: Datenmodell, Arbeitstage, Feiertage und Ferien, Farben und das Lesen der Aufgaben aus dem Protokoll-Board. Beide Ansichten des Terminplans nutzen diese Datei.
+
+- `ernaehrung/daten.js`: Startdaten der Ernährungs-App – Zutaten mit Nährwerten je 100 g und die Rezepte mit Bausteinen (Varianten) und Zubereitungswegen (Geräte, Zeit, Ort).
+- `ernaehrung/core.js`: Speicher, Nährwertrechnung, Tagesziel, Lage-Filter („Was geht hier gerade?“), Merkzettel und Rezept-Verlauf. `ernaehrung/app.js` ist die Oberfläche.
 
 Änderungen an diesen Regeln wirken deshalb am Desktop und auf dem Handy zugleich. Nur die Oberfläche ist je Ansicht eigen.
 
