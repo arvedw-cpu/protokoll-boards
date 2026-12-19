@@ -13,7 +13,7 @@ const GER = id => (ERN.GERAETE.find(g => g.id === id) || {}).name || id;
 
 ERN.laden();
 const S = () => ERN.S;
-const U = {auswahl:{}, weg:{}, mult:{}, extra:{}, datum:ERN.heute(), mahlzeit:null, kueche:null, edit:null, sterne:0, woche:0, text:'', textMz:null, textDatum:null};
+const U = {auswahl:{}, weg:{}, mult:{}, extra:{}, datum:ERN.heute(), mahlzeit:null, kueche:null, edit:null, sterne:0, woche:0, text:'', textMz:null, textDatum:null, sportText:'', sportDatum:null, edits:{essen:{}, sport:{}}};
 // Gewählte Eiweiß-Extras; ohne Auswahl die vom letzten Mal.
 function extrasVon(r) { const ok = ERN.boosterFuer(r).map(x => x.b.id); return (U.extra[r.id] || r.letzteExtras || []).filter(id => ok.includes(id)); }
 
@@ -54,12 +54,12 @@ function mengeText(e, faktor) {
 /* ---------- Router ---------- */
 function route() {
  const h = (location.hash || '#/jetzt').slice(2).split('/');
- const tab = {jetzt:'jetzt', erzaehlen:'heute', woche:'woche', einkauf:'woche', rezepte:'rezepte', r:'rezepte', e:'rezepte', v:'rezepte', heute:'heute', mehr:'mehr', zutaten:'mehr', z:'mehr'}[h[0]] || 'jetzt';
+ const tab = {jetzt:'jetzt', erzaehlen:'heute', sport:'heute', woche:'woche', einkauf:'woche', rezepte:'rezepte', r:'rezepte', e:'rezepte', v:'rezepte', heute:'heute', mehr:'mehr', zutaten:'mehr', z:'mehr'}[h[0]] || 'jetzt';
  document.querySelectorAll('nav.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
- $('#zur').hidden = !['r','e','v','zutaten','z','einkauf','erzaehlen'].includes(h[0]);
+ $('#zur').hidden = !['r','e','v','zutaten','z','einkauf','erzaehlen','sport'].includes(h[0]);
  $('#kopf').innerHTML = '';
  $('#main').className = '';
- const f = {jetzt:vJetzt, erzaehlen:vErzaehlen, woche:vWoche, einkauf:vEinkauf, rezepte:vRezepte, r:vRezept, e:vEdit, v:vVerlauf, heute:vHeute, mehr:vMehr, zutaten:vZutaten, z:vZutat}[h[0]] || vJetzt;
+ const f = {jetzt:vJetzt, erzaehlen:vErzaehlen, sport:vSport, woche:vWoche, einkauf:vEinkauf, rezepte:vRezepte, r:vRezept, e:vEdit, v:vVerlauf, heute:vHeute, mehr:vMehr, zutaten:vZutaten, z:vZutat}[h[0]] || vJetzt;
  f(...h.slice(1).map(decodeURIComponent));
 }
 function titel(t) { $('#titel').textContent = t; document.title = t + ' · Essen'; }
@@ -75,7 +75,8 @@ function vJetzt() {
  const treffer = ERN.passendeWege(L, mz);
  const restK = z.kcal - sum.kcal, restP = z.p - sum.p;
  $('#main').innerHTML = `
- <a class="treffer" href="#/erzaehlen" style="border-color:var(--acc)"><b>🎙️ Einfach erzählen, was du gegessen hast</b><div class="meta"><span>Diktieren oder tippen – die App schätzt die Nährwerte</span></div></a>
+ <div class="grid2" style="margin-bottom:12px"><a class="treffer" href="#/erzaehlen" style="border-color:var(--acc);margin:0"><b>🎙️ Essen erzählen</b><div class="meta"><span>Diktieren – die App schätzt die Nährwerte</span></div></a>
+ <a class="treffer" href="#/sport" style="border-color:var(--acc);margin:0"><b>🏃 Sport erzählen</b><div class="meta"><span>z. B. „40 Min. joggen, 380 kcal“</span></div></a></div>
  ${heutePlanHtml(true)}
  <div class="karte lage">
   <h3>Wo bist du?</h3>${chips('ort', ERN.ORTE, L.ort)}
@@ -262,7 +263,7 @@ function vHeute() {
  $('#main').innerHTML = `
  ${mahnen ? `<div class="hinweis zeile"><span class="weit">💾 ${sich ? 'Letzte Sicherung: ' + new Date(sich).toLocaleDateString('de-DE') : 'Noch keine Sicherung.'}</span><button class="klein" data-a="sichern">Jetzt sichern</button></div>` : ''}
  <div class="zeile" style="margin:6px 0 10px"><button class="klein" data-a="tag" data-v="-1" aria-label="Tag zurück">◀</button><h2 class="weit" style="margin:0;text-align:center">${datumText(d)}</h2><button class="klein" data-a="tag" data-v="1" aria-label="Tag vor" ${d >= ERN.heute() ? 'disabled' : ''}>▶</button></div>
- ${z.training.length ? `<div class="hinweis gut">🏋️ Trainingstag: ${z.training.map(t => esc(t.name) + ' (+' + t.kcal + ' kcal)').join(', ')} – heute ist mehr drin, vor allem Kohlenhydrate rund ums Training.</div>` : ''}
+ ${z.training.length ? `<div class="hinweis gut">🏋️ ${z.training[0].erfasst ? 'Sport erzählt' : 'Trainingstag (geplant)'}: ${z.training.map(t => esc(t.name) + ' (+' + t.kcal + ' kcal)').join(', ')} – heute ist mehr drin, vor allem Kohlenhydrate rund ums Training.</div>` : ''}
  <div class="karte">
   ${balken('Kalorien', s.kcal, z.kcal, 'kcal')}${balken('Eiweiß', s.p, z.p, 'g')}${balken('Kohlenhydrate', s.kh, z.kh, 'g')}${balken('Fett', s.f, z.f, 'g')}${balken('Ballaststoffe (mind.)', s.bal, z.bal, 'g', true)}
   ${l.length ? (zz.length ? `<div class="hinweis">⚠️ Zugesetzter Zucker in: ${zz.map(e => esc(e.name)).join(', ')}</div>` : `<div class="hinweis gut">✓ Kein zugesetzter Zucker</div>`) : ''}
@@ -274,6 +275,7 @@ function vHeute() {
    <span class="klein">${r0(e.nw.kcal * e.portionen)} kcal<br><span class="mute">${r0(e.nw.p * e.portionen)} g Eiw.</span></span><button class="klein danger" data-a="austragen" data-v="${esc(e.id)}" aria-label="Löschen">✕</button></div>`).join('')).join('')
   : `<div class="leer">Noch nichts eingetragen. Im Rezept auf „Gegessen“ tippen.</div>`}
  </div>
+ ${sportKarte(d)}
  <div class="karte"><h2>Letzte 7 Tage</h2><table class="woche"><tr><th>Tag</th><th>kcal</th><th>Eiweiß</th><th>Ballastst.</th></tr>
   ${tage.map(t => { const x = ERN.tagSumme(t), leer_ = !ERN.tag(t).length; return `<tr><td>${datumText(t)}</td><td>${leer_ ? '–' : r0(x.kcal)}</td><td>${leer_ ? '–' : r0(x.p) + ' g'}</td><td>${leer_ ? '–' : r0(x.bal) + ' g'}</td></tr>`; }).join('')}</table></div>`;
 }
@@ -456,27 +458,101 @@ function vErzaehlen() {
  <div id="schaetzung"></div>`;
  schaetzungZeigen();
 }
+/* Bearbeitbare Ergebnisliste (Essen und Sport): wischen oder ✕ zum Entfernen, − / + oder Zahl für die Menge.
+   Änderungen hängen an „Name#Vorkommen“ und bleiben erhalten, wenn du am Text weiterdiktierst. */
+function anwenden(typ, posten) {
+ const zaehl = {}, ed = U.edits[typ];
+ posten.forEach(p => {
+  p.sig = p.name + '#' + (zaehl[p.name] = (zaehl[p.name] || 0) + 1);
+  p.wert0 ??= p.wert; p.kcal0 ??= p.kcal;
+  const e = ed[p.sig] || {};
+  p.weg = !!e.weg;
+  if (e.wert != null) p.wert = e.wert;
+  if (typ === 'essen') { const f = p.einheit === 'g' ? p.wert / 100 : p.wert; ERN.NW.forEach(k => p.nw[k] = (p.basis[k] || 0) * f);
+   p.menge = p.einheit === 'g' ? `${zahl(p.wert)} g` : `${zahl(p.wert)} ${p.wert === 1 ? 'Portion' : 'Portionen'}`; }
+  else p.kcal = Math.round(p.uhr ? (p.wert0 ? p.kcal0 * p.wert / p.wert0 : p.kcal0) : p.wert * p.proEinheit);
+ });
+ return posten;
+}
+function schritt(typ, p) { return typ === 'sport' ? p.schritt : p.einheit === 'g' ? Math.max(10, Math.round(p.wert0 * 0.25 / 10) * 10) : 0.5; }
+function listeHtml(typ, posten) {
+ const da = posten.filter(p => !p.weg), weg = posten.filter(p => p.weg);
+ return da.map(p => `<div class="wisch" data-typ="${typ}" data-sig="${esc(p.sig)}"><div class="wisch-rot">Entfernen</div><div class="wisch-inhalt eintrag">
+   <div class="t">${esc(p.name)}${p.zz ? ' <span class="badge warn">Zucker</span>' : ''}${p.uhr ? ' <span class="badge">⌚</span>' : ''}<small>${typ === 'essen' ? '' : esc(p.info || '')}</small>
+    <div class="menge"><button class="klein" data-a="mengeMinus" data-typ="${typ}" data-sig="${esc(p.sig)}" aria-label="Weniger">−</button>
+    <input type="number" inputmode="decimal" step="any" data-menge="${typ}" data-sig="${esc(p.sig)}" value="${p.wert}"><span class="mute klein">${esc(p.einheit)}</span>
+    <button class="klein" data-a="mengePlus" data-typ="${typ}" data-sig="${esc(p.sig)}" aria-label="Mehr">+</button></div></div>
+   <span class="klein" style="text-align:right">${typ === 'essen' ? `${r0(p.nw.kcal)} kcal<br><span class="mute">${r0(p.nw.p)} g Eiw.</span>` : `${p.kcal} kcal`}</span>
+   <button class="klein" data-a="postenWeg" data-typ="${typ}" data-sig="${esc(p.sig)}" aria-label="Entfernen">✕</button></div></div>`).join('')
+  + (weg.length ? `<p class="mute klein" style="margin-top:8px">Entfernt: ${weg.map(p => `<button class="link klein" data-a="postenZurueck" data-typ="${typ}" data-sig="${esc(p.sig)}">${esc(p.name)} ↺</button>`).join(' ')}</p>` : '')
+  + (da.length ? `<p class="mute klein" style="margin-top:6px">Nach links wischen oder ✕ zum Entfernen, Menge mit − / + oder direkt eingeben.</p>` : '');
+}
 function schaetzungZeigen() {
  const box = $('#schaetzung'); if (!box) return;
  if (!U.text.trim()) { box.innerHTML = `<div class="leer">Sobald du etwas schreibst, erscheint hier die Schätzung.</div>`; return; }
- const r = ERN_LM.schaetzen(U.text); U.schaetzung = r;
+ const r = ERN_LM.schaetzen(U.text); anwenden('essen', r.posten);
+ const da = r.posten.filter(p => !p.weg); ERN.NW.forEach(k => r.nw[k] = da.reduce((s_, p) => s_ + (p.nw[k] || 0), 0)); r.zz = da.filter(p => p.zz).map(p => p.name);
+ U.schaetzung = r;
  box.innerHTML = `<div class="karte"><h2>Geschätzt</h2>
-  ${r.posten.length ? r.posten.map(p => `<div class="eintrag"><div class="t">${esc(p.name)}${p.zz ? ' <span class="badge warn">Zucker</span>' : ''}<small>${esc(p.menge)}</small></div><span class="klein">${r0(p.nw.kcal)} kcal<br><span class="mute">${r0(p.nw.p)} g Eiw.</span></span></div>`).join('') : '<p class="mute">Noch nichts erkannt.</p>'}
+  ${r.posten.length ? listeHtml('essen', r.posten) : '<p class="mute">Noch nichts erkannt.</p>'}
   ${r.unbekannt.length ? `<div class="hinweis">❓ Nicht erkannt: <b>${r.unbekannt.map(esc).join('</b>, <b>')}</b>. Anders formulieren (z. B. „Hähnchen mit Reis“) – oder unten die Werte anpassen.</div>` : ''}
-  ${r.posten.length ? `<div style="margin-top:12px">${nwKacheln(r.nw)}</div>${r.zz.length ? `<div class="hinweis">⚠️ Zugesetzter Zucker wahrscheinlich in: ${r.zz.map(esc).join(', ')}</div>` : ''}` : ''}
-  <details style="margin-top:10px"><summary class="klein">Werte selbst anpassen</summary>
+  ${da.length ? `<div style="margin-top:12px">${nwKacheln(r.nw)}</div>${r.zz.length ? `<div class="hinweis">⚠️ Zugesetzter Zucker wahrscheinlich in: ${r.zz.map(esc).join(', ')}</div>` : ''}` : ''}
+  <details style="margin-top:10px"><summary class="klein">Summe selbst überschreiben</summary>
    <div class="grid3" style="margin-top:8px">${[['kcal','kcal'],['p','Eiweiß g'],['kh','Kohlenhydr. g'],['f','Fett g'],['bal','Ballastst. g']].map(([k, t]) => `<label>${t}<input id="anp_${k}" type="number" inputmode="decimal" placeholder="${r0(r.nw[k])}"></label>`).join('')}</div></details>
-  <button class="pri" style="width:100%;margin-top:12px" data-a="textEintragen" ${r.posten.length || r.unbekannt.length ? '' : 'disabled'}>✓ Eintragen</button>
+  <button class="pri" style="width:100%;margin-top:12px" data-a="textEintragen" ${da.length || r.unbekannt.length ? '' : 'disabled'}>✓ Eintragen</button>
   <p class="mute klein" style="margin-top:8px">Das sind Richtwerte für übliche Portionen – genau genug, um den Tag im Blick zu behalten.</p></div>`;
 }
 function textEintragen() {
- const r = U.schaetzung || ERN_LM.schaetzen(U.text), nw = {...r.nw};
+ const r = U.schaetzung, nw = {...r.nw}, da = r.posten.filter(p => !p.weg);
  ['kcal','p','kh','f','bal'].forEach(k => { const v = $('#anp_' + k) && $('#anp_' + k).value; if (v !== '' && v != null) nw[k] = +v.replace(',', '.'); });
  const kurz = U.text.trim().replace(/\s+/g, ' ');
  ERN.eintragen(U.textDatum, {rezeptId:null, name:kurz.length > 70 ? kurz.slice(0, 68) + '…' : kurz, text:U.text.trim(), mahlzeit:U.textMz, nw, zz:r.zz,
-  variante:r.posten.map(p => p.name).join(', ')});
- U.text = ''; U.schaetzung = null; U.textMz = null; U.textDatum = null;
+  variante:da.map(p => `${p.name} (${p.menge})`).join(', '), posten:da.map(p => ({name:p.name, menge:p.menge, nw:p.nw}))});
+ U.text = ''; U.schaetzung = null; U.textMz = null; U.textDatum = null; U.edits.essen = {};
  toast('Eingetragen.'); location.hash = '#/heute';
+}
+
+/* ---------- Sport erzählen ---------- */
+function vSport() {
+ titel('Sport erzählen');
+ U.sportDatum ||= ERN.heute();
+ $('#main').innerHTML = `
+ <div class="karte">
+  <label>Was hast du gemacht?<textarea id="sporttext" rows="4" placeholder="z. B. 40 Minuten joggen, 380 Kalorien – oder: 15 Kettlebell Swings mit 16 Kilo, fünf Liegestütze und drei Klimmzüge">${esc(U.sportText)}</textarea></label>
+  <p class="mute klein" style="margin:6px 0 0">Am besten mit Dauer oder Wiederholungen. Die <b>Aktivkalorien</b> der Apple Watch einfach mitsagen („380 Kalorien“) – die sind genauer als jede Schätzung. „Locker“ oder „intensiv“ passt die Schätzung an.</p>
+  ${window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="klein" data-a="diktat" data-ziel="sporttext" style="margin-top:8px">🎤 Diktieren</button>` : ''}
+  <label style="margin-top:10px">Tag<input id="sportDatum" type="date" value="${U.sportDatum}"></label>
+ </div>
+ <div id="sportErgebnis"></div>`;
+ sportZeigen();
+}
+function sportZeigen() {
+ const box = $('#sportErgebnis'); if (!box) return;
+ if (!U.sportText.trim()) { box.innerHTML = `<div class="leer">Sobald du etwas schreibst, erscheint hier der geschätzte Verbrauch.</div>`; return; }
+ const r = ERN_SPORT.erkennen(U.sportText, S().profil.gewicht); anwenden('sport', r.posten);
+ const da = r.posten.filter(p => !p.weg); r.kcal = da.reduce((s_, p) => s_ + p.kcal, 0); U.sportErgebnis = r;
+ box.innerHTML = `<div class="karte"><h2>Erkannt</h2>
+  ${r.posten.length ? listeHtml('sport', r.posten) : '<p class="mute">Noch nichts erkannt.</p>'}
+  ${r.unbekannt.length ? `<div class="hinweis">❓ Nicht erkannt: <b>${r.unbekannt.map(esc).join('</b>, <b>')}</b>. Mit Dauer und Sportart sagen, z. B. „30 Minuten Radfahren“.</div>` : ''}
+  ${da.length ? `<div class="nw" style="margin-top:12px;grid-template-columns:1fr 1fr"><div><b>${r.kcal} kcal</b><small>Mehrverbrauch</small></div><div><b>+${r.kcal} kcal</b><small>fürs Tagesziel</small></div></div>
+  ${r.kcal < 60 && da.every(p => p.art === 'wdh') ? `<div class="hinweis gut">Ein paar Sätze Kraftübungen verbrauchen wenig Kalorien – ihr Nutzen ist der Muskelaufbau, nicht der Verbrauch. 💪</div>` : ''}` : ''}
+  <label style="margin-top:10px">Verbrauch selbst überschreiben (kcal)<input id="sportKcal" type="number" inputmode="numeric" placeholder="${r.kcal}"></label>
+  <button class="pri" style="width:100%;margin-top:12px" data-a="sportEintragen" ${da.length ? '' : 'disabled'}>✓ Eintragen</button>
+  <p class="mute klein" style="margin-top:8px">Sobald für einen Tag Sport erzählt ist, zählt an diesem Tag dein tatsächlicher Sport statt des geplanten Trainings.</p></div>`;
+}
+function sportEintragen() {
+ const r = U.sportErgebnis, da = r.posten.filter(p => !p.weg), v = $('#sportKcal').value;
+ const kcal = v !== '' ? Math.round(+v.replace(',', '.')) : r.kcal;
+ ERN.sportEintragen(U.sportDatum, {name:da.map(p => p.name).join(', '), text:U.sportText.trim(), kcal, posten:da.map(p => ({name:p.name, wert:p.wert, einheit:p.einheit, kcal:p.kcal}))});
+ U.sportText = ''; U.sportErgebnis = null; U.sportDatum = null; U.edits.sport = {};
+ toast('Sport eingetragen.'); location.hash = '#/heute';
+}
+function sportKarte(d) {
+ const l = S().sport[d] || [];
+ return `<div class="karte"><div class="zeile"><h2 class="weit" style="margin:0">🏃 Sport</h2><a class="klein" href="#/sport" style="color:var(--acc);font-weight:600">＋ Sport erzählen</a></div>
+  ${l.length ? l.map(e => `<div class="eintrag"><div class="t">${esc(e.name)}<small>${esc(e.posten.map(p => `${p.name} ${zahl(p.wert)} ${p.einheit}`).join(' · '))}</small></div><span class="klein">${e.kcal} kcal</span><button class="klein danger" data-a="sportWeg" data-v="${esc(e.id)}" aria-label="Löschen">✕</button></div>`).join('')
+   + `<p class="mute klein" style="margin:8px 0 0">Zählt statt des geplanten Trainings: +${l.reduce((s_, e) => s_ + e.kcal, 0)} kcal im Tagesziel.</p>`
+  : `<p class="mute klein" style="margin:8px 0 0">Noch nichts erzählt${ERN.ziele(d).training.length ? ' – bis dahin zählt das geplante Training' : ''}.</p>`}</div>`;
 }
 
 /* ---------- Wochenplan ---------- */
@@ -586,8 +662,16 @@ document.addEventListener('click', e => {
   case 'einkaufWeg': S().einkauf.extra = S().einkauf.extra.filter(x => x.id !== v); ERN.speichern(); nochmal(); break;
   case 'einkaufTeilen': einkaufTeilen(); break;
   case 'textEintragen': textEintragen(); break;
+  case 'sportEintragen': sportEintragen(); break;
+  case 'sportWeg': if (confirm('Diesen Sport-Eintrag löschen?')) { ERN.sportAustragen(U.datum, v); nochmal(); } break;
+  case 'postenWeg': case 'postenZurueck': { const ed = U.edits[b.dataset.typ]; (ed[b.dataset.sig] ||= {}).weg = a === 'postenWeg'; ergebnisNeu(b.dataset.typ); break; }
+  case 'mengeMinus': case 'mengePlus': {
+   const typ = b.dataset.typ, p = (typ === 'essen' ? U.schaetzung : U.sportErgebnis).posten.find(x => x.sig === b.dataset.sig); if (!p) break;
+   const st = schritt(typ, p), w = Math.max(0, Math.round((p.wert + (a === 'mengePlus' ? st : -st)) * 100) / 100);
+   (U.edits[typ][p.sig] ||= {}).wert = w; ergebnisNeu(typ); break; }
   case 'diktat': { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = false;
-   b.textContent = '🎤 Ich höre zu …'; rec.onresult = ev => { U.text = (U.text ? U.text.trim() + ', ' : '') + ev.results[0][0].transcript; $('#freitext').value = U.text; schaetzungZeigen(); };
+   const sp = b.dataset.ziel === 'sporttext', feld = sp ? 'sportText' : 'text';
+   b.textContent = '🎤 Ich höre zu …'; rec.onresult = ev => { U[feld] = (U[feld] ? U[feld].trim() + ', ' : '') + ev.results[0][0].transcript; $(sp ? '#sporttext' : '#freitext').value = U[feld]; sp ? sportZeigen() : schaetzungZeigen(); };
    rec.onend = () => { b.textContent = '🎤 Diktieren'; }; rec.onerror = () => toast('Diktieren ging nicht – das 🎤 auf der Tastatur funktioniert immer.'); rec.start(); break; }
   case 'kueche': U.kueche = U.kueche === v ? null : v; nochmal(); break;
   case 'restEintragen': { const k = ERN_RESTAURANT.kuechen.find(x => x.id === b.dataset.k); restDlg(k, k.gut[+v]); break; }
@@ -674,8 +758,29 @@ document.addEventListener('input', e => {
  if (e.target.id === 'edGrund') U.editGrund = e.target.value;
  if (e.target.id === 'freitext') { U.text = e.target.value; clearTimeout(U.tt); U.tt = setTimeout(schaetzungZeigen, 250); }
  if (e.target.id === 'textMz') U.textMz = e.target.value;
+ if (e.target.id === 'sporttext') { U.sportText = e.target.value; clearTimeout(U.tt); U.tt = setTimeout(sportZeigen, 250); }
+ if (e.target.id === 'sportDatum') U.sportDatum = e.target.value;
  if (e.target.id === 'textDatum') U.textDatum = e.target.value;
 });
+
+function ergebnisNeu(typ) { const y = scrollY; typ === 'essen' ? schaetzungZeigen() : sportZeigen(); scrollTo(0, y); }
+document.addEventListener('change', e => {
+ const t = e.target; if (!t.dataset.menge) return;
+ const v = +String(t.value).replace(',', '.'); if (!(v >= 0)) return;
+ (U.edits[t.dataset.menge][t.dataset.sig] ||= {}).wert = v; ergebnisNeu(t.dataset.menge);
+});
+// Wischen nach links entfernt einen Posten
+let W = null;
+document.addEventListener('touchstart', e => { const w = e.target.closest('.wisch'); if (!w || e.target.closest('input,button')) return;
+ W = {w, x:e.touches[0].clientX, y:e.touches[0].clientY, dx:0, aktiv:false}; }, {passive:true});
+document.addEventListener('touchmove', e => { if (!W) return; const dx = e.touches[0].clientX - W.x, dy = e.touches[0].clientY - W.y;
+ if (!W.aktiv && Math.abs(dy) > Math.abs(dx)) { W = null; return; }
+ if (Math.abs(dx) > 8) W.aktiv = true;
+ W.dx = Math.min(0, dx); W.w.querySelector('.wisch-inhalt').style.transform = `translateX(${W.dx}px)`; }, {passive:true});
+document.addEventListener('touchend', () => { if (!W) return; const {w, dx} = W; W = null; const inh = w.querySelector('.wisch-inhalt');
+ if (dx < -90) { inh.style.transition = 'transform .15s'; inh.style.transform = 'translateX(-110%)';
+  setTimeout(() => { (U.edits[w.dataset.typ][w.dataset.sig] ||= {}).weg = true; ergebnisNeu(w.dataset.typ); }, 150); }
+ else { inh.style.transition = 'transform .15s'; inh.style.transform = ''; setTimeout(() => inh.style.transition = '', 160); } });
 
 route();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => {});

@@ -84,6 +84,7 @@ function ergaenzen() {
  p.mahlzeiten ||= 3;
  S.orte.restaurant ||= [];
  S.plan ||= {};
+ S.sport ||= {};
  S.einkauf ||= {abgehakt:{}, extra:[]};
  const zids = new Set(S.zutaten.map(z => z.id));
  ERN_DATEN.zutaten.forEach(z => { if (!zids.has(z.id)) S.zutaten.push(clone(z)); });
@@ -210,11 +211,14 @@ function ziele(datum = heute(), p = S.profil) {
  const bmr = 10 * p.gewicht + 6.25 * p.groesse - 5 * p.alter + (p.geschlecht === 'w' ? -161 : 5);
  const wt = new Date(datum + 'T12:00').getDay(), alltag = bmr * (p.alltag || 1.3);
  let sport = 0, schnitt = 0; const einheiten = [];
+ const erfasst = (S.sport || {})[datum] || [];
  (p.training || []).forEach(t => {
   const k = trainingKcal(t, p.gewicht), tage = t.tage || [];
   if (tage.length) { schnitt += k * tage.length / 7; if (tage.includes(wt)) { sport += k; einheiten.push({name:t.name, kcal:k}); } }
   else { const n = +t.proWoche || 0; schnitt += k * n / 7; sport += k * n / 7; }
  });
+ // Erzählter Sport ersetzt an diesem Tag das geplante Training.
+ if (erfasst.length) { sport = erfasst.reduce((s_, e) => s_ + e.kcal, 0); einheiten.length = 0; erfasst.forEach(e => einheiten.push({name:e.name, kcal:e.kcal, erfasst:true})); }
  const r10 = x => Math.round(x / 10) * 10;
  const kcal = r10(alltag + sport - p.defizit);
  const ei = Math.round(p.eiweissProKg * p.gewicht), fett = Math.round(p.fettProKg * p.gewicht);
@@ -266,6 +270,10 @@ function rezeptLoeschen(id) {
  if (ERN_DATEN.rezepte.some(r => r.id === id)) (S.geloescht ||= []).push(id);
  speichern();
 }
+
+/* ---------- Sport ---------- */
+function sportEintragen(d, e) { (S.sport[d] ||= []).push({id:uid(), zeit:Date.now(), ...e}); speichern(); }
+function sportAustragen(d, id) { S.sport[d] = (S.sport[d] || []).filter(e => e.id !== id); if (!S.sport[d].length) delete S.sport[d]; speichern(); }
 
 /* ---------- Wochenplan ---------- */
 const PLAN_MZ = ['fruehstueck', 'mittag', 'abend'];
@@ -361,7 +369,7 @@ function importieren(text) {
 }
 function zuruecksetzen() { S = neuerZustand(); ergaenzen(); speichern(); return S; }
 
-return {PLAN_MZ, wochenStart, wochenTage, slot, planSetzen, planEintrag, planNaehrwerte, planFuellen, autoEiweiss, einkaufsliste, einkaufsMenge,
+return {sportEintragen, sportAustragen, PLAN_MZ, wochenStart, wochenTage, slot, planSetzen, planEintrag, planNaehrwerte, planFuellen, autoEiweiss, einkaufsliste, einkaufsMenge,
  ORTE, GERAETE, MAHLZEITEN, ZEITEN, ALLTAG, INTENSITAET, WOCHENTAGE, NW, trainingKcal, booster, boosterFuer, tauschVorschlaege, clone, uid, heute,
  laden, speichern, get S() { return S; },
  zutat, einheiten, gramm, summe, teilen, rezept, standardAuswahl, auswahlVon, zutatenListe, naehrwerte, zuckerHinweise, variantenText, ueberrasch,

@@ -248,7 +248,9 @@ function schaetzen(text) {
    if (!t.belag) ende = t.b;
    const f = t.lm.rezeptId ? m.portionen : m.g / 100, nw = {};
    Object.keys(t.lm.nw).forEach(k => nw[k] = (t.lm.nw[k] || 0) * f);
-   posten.push({name:t.lm.name, rezeptId:t.lm.rezeptId || null, menge:m.text, nw, zz:t.lm.zz});
+   // basis = Nährwerte je 100 g bzw. je Portion (Rezept); wert = Gramm bzw. Portionen – damit lässt sich die Menge später ändern.
+   posten.push({name:t.lm.name, rezeptId:t.lm.rezeptId || null, menge:m.text, nw, zz:t.lm.zz,
+    basis:t.lm.nw, wert:t.lm.rezeptId ? m.portionen : Math.round(m.g), einheit:t.lm.rezeptId ? 'Portion' : 'g'});
   });
   const rest = seg.replace(/\s+/g, ' ');
   if (!belegt.length && /[a-zäöüß]{3,}/.test(rest)) {
