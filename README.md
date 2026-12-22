@@ -36,6 +36,7 @@ Ein freies Whiteboard für Prozessanalysen eines ganzen Projekts, für eine Pers
   - Pfeile zu Verknüpfungen.
 - **Bedienung:** Leertaste, mittlere Maustaste oder ✋ verschiebt die Fläche. Strg+Mausrad zoomt, auf dem iPad geht beides mit den Fingern. Strg+Z/Y, Strg+C/V/D und Entf funktionieren wie gewohnt.
 - **Speicher:** Im Browser unter `pz:projects` und `pz:p:<id>`. Sichern und Laden geht über `.prozess.json` (⋯-Menü).
+- **Auto-Sicherung (PC, Chrome/Edge):** Mit „Auto-Sicherung“ oben rechts wählst du einen Speicherordner, z. B. in OneDrive oder iCloud Drive. Das geöffnete Board wird dann alle paar Minuten dorthin gesichert, außerdem beim Wechsel des Boards. Es entstehen `Boardname.prozess.json` und je Tag `Boardname JJJJ-MM-TT.prozess.json`.
 
 ### Importdatei (z. B. aus einem Miro-Board)
 Aus einem Miro-Export (PDF, Bild, CSV) kann Claude eine `.prozess.json` bauen, die du über ⋯ → Importieren lädst. Das Format ist JSON. Die Felder `x`/`y` sind Bildpunkte auf der Fläche, eine Notiz ist 160 × 160 groß:

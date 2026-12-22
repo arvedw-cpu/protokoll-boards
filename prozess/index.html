@@ -34,6 +34,9 @@ textarea{padding:6px 8px}
 #top .sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:none}
 #bProj{display:block;flex:none;font-weight:700;font-size:15px;border:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;line-height:34px}
 #saved{color:var(--mute);font-size:12px;white-space:nowrap}
+#bAuto{font-size:13px;color:var(--mute)}
+#bAuto.warn{background:#fff4d6;border-color:#e0a800;color:var(--warn)}
+#bAuto.on{color:var(--ink)}
 #top .sp{flex:1}
 #zoomL{min-width:52px;font-variant-numeric:tabular-nums}
 #bak{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:29;display:flex;align-items:center;gap:8px;background:#fff4d6;border:1px solid #e0a800;border-radius:10px;padding:4px 4px 4px 12px;font-size:13px;box-shadow:0 4px 14px #0002}
@@ -139,6 +142,7 @@ dialog::backdrop{background:#0005}
   <button id="bPan" title="Hand: Fläche verschieben (auf Touch-Geräten immer mit einem Finger)">✋</button>
   <span class="sp"></span>
   <button id="bTp" title="Als Rahmenterminplan an den Terminplan übergeben">→ Terminplan</button>
+  <button id="bAuto" title="Automatische Sicherung in einen Ordner">Auto-Sicherung</button>
   <button id="bMore" title="Menü">⋯</button>
 </div>
 <div id="bak" hidden><span id="bakT"></span><button class="pri" id="bakGo">Sichern</button><button id="bakNo">Später</button></div>
@@ -746,7 +750,7 @@ function toTerminplan(o){
 
 /* ---------- Boards, Dateien ---------- */
 function openBoard(id){
-  if(B) flush(); endEdit();
+  if(B){ flush(); abRun(false); } endEdit();
   const ps=store.get('pz:projects',[]); let b=id&&store.get(PK(id),null);
   if(!b){ const last=store.get('pz:last',null); b=last&&store.get(PK(last),null); }
   if(!b&&ps[0]) b=store.get(PK(ps[0].id),null);
@@ -763,7 +767,7 @@ $('#bProj').onclick=e=>{ const ps=store.get('pz:projects',[]).slice().sort((a,b)
     {label:'Board löschen …',danger:true,fn:()=>{ if(!confirm(`„${B.title}“ von diesem Gerät löschen? Das lässt sich nicht rückgängig machen – vorher ggf. exportieren.`)) return;
       store.del(PK(B.id)); store.set('pz:projects',store.get('pz:projects',[]).filter(p=>p.id!==B.id)); store.del('pz:last'); B=null; openBoard(null); }}]); };
 $('#bMore').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect();
-  popMenu(r.right-260,r.bottom+4,[{label:'Sichern / exportieren (.prozess.json)',fn:exportBoard},{label:'Importieren …',fn:()=>$('#fileIn').click()},'-',
+  popMenu(r.right-260,r.bottom+4,[{label:'Sichern / exportieren (.prozess.json)',fn:exportBoard},{label:'Importieren …',fn:()=>$('#fileIn').click()},{label:'Auto-Sicherung / Speicherordner …',fn:abDialog},'-',
     {label:'Zeitachse einstellen …',fn:()=>axisDialog(!B.showAxis)},{label:'Abhängigkeiten aus dem Text …',fn:depsDialog},{label:'Abschnitte und Bahnen …',fn:lanesDialog},
     {label:'Alles zeigen (0)',fn:fit},{label:'Drucken / als PDF',fn:()=>print()},'-',
     {label:'An den Terminplan übergeben …',fn:tpDialog},{label:'Terminplan öffnen',fn:()=>{ location.href='../terminplan/'; }},{label:'Startseite',fn:()=>{ location.href='../'; }}]); };
@@ -794,8 +798,74 @@ function bakShow(){ if(!B) return; const cur=sig(snap()), dirty=BAK?BAK.sig!==cu
 function bakDone(){ BAK={at:new Date().toISOString(),sig:sig(snap())}; store.set('pz:bak:'+B.id,BAK); bakShow(); }
 $('#bakGo').onclick=exportBoard; $('#bakNo').onclick=()=>{ BAKSNOOZE=Date.now()+4*36e5; bakShow(); };
 
+/* ---------- Automatische Sicherung in einen Ordner (Chrome/Edge am PC) ----------
+   Wie im Protokoll-Board und im Terminplan: Der Ordner gilt für alle Boards und wird im Browser (IndexedDB) gemerkt.
+   Nach dem Neuladen fragt Chrome ggf. erneut nach der Erlaubnis – das geht nur nach einem Klick („Auto-Sicherung fortsetzen“). */
+const IDB={ db:null,
+  open(){ return this.db||(this.db=new Promise((res,rej)=>{ const q=indexedDB.open('prozessboard',1); q.onupgradeneeded=()=>q.result.createObjectStore('kv'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); })); },
+  async get(k){ const db=await this.open(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); },
+  async set(k,v){ const db=await this.open(); return new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); } };
+const AB={dir:null,min:5,on:false,last:{},at:null,timer:null,state:'',err:''};
+const abOK=()=>typeof window.showDirectoryPicker==='function'&&window.self===window.top;
+const boardJson=b=>JSON.stringify(Object.assign({app:'Prozessboard',version:1},b,{view:undefined,modified:undefined}),null,1);
+async function abStore(){ try{ await IDB.set('autobak',{on:AB.on,min:AB.min,dir:AB.dir}); }catch(e){} }
+async function abLoad(){
+  if(abOK()){ let c=null; try{ c=await IDB.get('autobak'); }catch(e){}
+    if(c){ AB.on=!!c.on; AB.min=+c.min||5; AB.dir=c.dir||null; }
+    if(AB.on&&AB.dir) AB.state=(await abPerm(false))?'ok':'need'; }
+  abSchedule(); abShow();
+}
+async function abPerm(ask){ if(!AB.dir) return false;
+  try{ const o={mode:'readwrite'}; if(await AB.dir.queryPermission(o)==='granted') return true; return ask?(await AB.dir.requestPermission(o))==='granted':false; }catch(e){ return false; } }
+function abSchedule(){ clearInterval(AB.timer); AB.timer=null; if(AB.on&&AB.dir) AB.timer=setInterval(()=>abRun(false),AB.min*60000); }
+async function abWrite(name,txt){ const fh=await AB.dir.getFileHandle(name,{create:true}), w=await fh.createWritable(); await w.write(txt); await w.close(); }
+async function abRun(force){
+  if(!AB.dir||!B||!(force||AB.on)) return;
+  if(saveT) flush();
+  const b=B, txt=boardJson(b), id=b.id, n=safeName(b.title);   // Stand sofort festhalten (Board kann gleich wechseln)
+  if(!force&&txt===AB.last[id]) return;
+  if(!await abPerm(force)){ AB.state='need'; abShow(); return; }
+  try{ await abWrite(n+'.prozess.json',txt); await abWrite(`${n} ${iso(todayUTC())}.prozess.json`,txt);
+    AB.last[id]=txt; AB.at=new Date(); AB.state='ok'; AB.err='';
+    if(B&&B.id===id){ BAK={at:new Date().toISOString(),sig:sig(snap())}; store.set('pz:bak:'+id,BAK); bakShow(); } else store.set('pz:bak:'+id,{at:new Date().toISOString(),sig:sig(JSON.stringify(Object.assign({},b,{view:undefined})))}); }
+  catch(e){ AB.state='err'; AB.err=(e&&e.message)||String(e); }
+  abShow();
+}
+function abShow(){
+  const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes()), act=abOK()&&AB.on&&AB.dir, b=$('#bAuto');
+  b.classList.toggle('warn',!!act&&(AB.state==='need'||AB.state==='err')); b.classList.toggle('on',!!act&&AB.state==='ok');
+  b.textContent=!act?'Auto-Sicherung aus':AB.state==='need'?'Auto-Sicherung fortsetzen':AB.state==='err'?'Auto-Sicherung fehlgeschlagen':AB.at?'Auto-Sicherung '+hm(AB.at):`Auto-Sicherung alle ${AB.min} Min.`;
+  b.title=!act?'Automatische Sicherung in einen Ordner einrichten':AB.state==='need'?'Chrome braucht nach dem Neuladen deine Erlaubnis für den Sicherungsordner – klicken':AB.state==='err'?'Fehler: '+AB.err:`Sichert alle ${AB.min} Minuten in den Ordner „${AB.dir.name}“`;
+  if(dlg.open&&$('#abDir')) abFill();
+}
+function abFill(){
+  const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+  $('#abDir').textContent=AB.dir?`Ordner: „${AB.dir.name}“`:'Noch kein Ordner gewählt.'; $('#abPick').textContent=AB.dir?'Anderen Ordner wählen …':'Speicherordner wählen …';
+  $('#abOn').checked=AB.on; $('#abOn').disabled=!AB.dir; $('#abMin').value=String(AB.min); $('#abNow').disabled=!AB.dir;
+  $('#abLast').textContent=AB.state==='need'?'Chrome braucht deine Erlaubnis für den Ordner: „Jetzt sichern“ klicken.':AB.state==='err'?'Letzte Sicherung fehlgeschlagen: '+AB.err:AB.at?`Zuletzt gesichert um ${hm(AB.at)} Uhr.`:'';
+}
+function abDialog(){
+  if(!abOK()){ dialog('Automatische Sicherung','<p class="hint">Dieser Browser kann nicht direkt in einen Ordner schreiben. Das geht am PC in Chrome und Edge. Auf iPad und iPhone hilft die Erinnerung „Sichern“ bzw. ⋯ → Sichern / exportieren, z. B. nach iCloud Drive.</p>',[{label:'OK',pri:true}]); return; }
+  const b=dialog('Automatische Sicherung',`<p class="hint">Das Prozess-Board legt in regelmäßigen Abständen eine Sicherung des geöffneten Boards in einen Ordner deiner Wahl, z. B. in OneDrive oder iCloud Drive. Gesichert wird nur, wenn sich seit der letzten Sicherung etwas geändert hat, außerdem beim Wechsel auf ein anderes Board.</p>
+<div class="lrow"><button id="abPick">Speicherordner wählen …</button><span id="abDir" class="hint"></span></div>
+<label class="chk"><input type="checkbox" id="abOn"> Automatisch sichern alle <select id="abMin" style="width:auto">${[1,5,10,15,30].map(v=>`<option value="${v}">${v}</option>`).join('')}</select> Minuten</label>
+<p class="hint">Je Board entstehen zwei Dateien: „Boardname.prozess.json“ mit dem neuesten Stand und „Boardname JJJJ-MM-TT.prozess.json“ als Tagesstand (eine Datei pro Tag). Laden lassen sich beide über ⋯ → Importieren.</p>
+<p id="abLast" class="hint"></p><div><button id="abNow">Jetzt sichern</button></div>`,[{label:'Schließen',pri:true}]);
+  abFill();
+  b.querySelector('#abPick').onclick=async()=>{ let d; try{ d=await showDirectoryPicker({id:'prozessboard',mode:'readwrite',startIn:'documents'}); }
+    catch(e){ if(e&&e.name!=='AbortError') toast('Dieser Ordner lässt sich nicht verwenden. Bitte einen anderen oder einen Unterordner wählen.'); return; }
+    AB.dir=d; AB.on=true; AB.last={}; await abStore(); abSchedule(); await abRun(true); };
+  b.querySelector('#abOn').onchange=async e=>{ AB.on=e.target.checked; await abStore(); abSchedule(); if(AB.on) await abRun(true); abShow(); };
+  b.querySelector('#abMin').onchange=async e=>{ AB.min=+e.target.value||5; await abStore(); abSchedule(); abShow(); };
+  b.querySelector('#abNow').onclick=()=>abRun(true);
+}
+$('#bAuto').onclick=()=>{ const act=abOK()&&AB.on&&AB.dir; if(act&&(AB.state==='need'||AB.state==='err')){ abRun(true); return; } abDialog(); };
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') abRun(false); });
+if(!abOK()) $('#bAuto').hidden=true;   // iPad/iPhone: dort gibt es die Erinnerung „Sichern“
+
 const m=location.hash.match(/board=([\w-]+)/);
 openBoard(m?m[1]:null);
+abLoad();
 window.__pz={get B(){ return B; },render,toTerminplan,laneGeo};   // für Tests
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('../sw.js').catch(()=>{});
 }
