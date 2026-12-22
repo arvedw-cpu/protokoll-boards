@@ -8,7 +8,6 @@ Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansi
 |---|---|---|
 | Protokoll-Board | `protokoll/index.html` | `protokoll/mobil.html` |
 | Terminplan | `terminplan/index.html` | `terminplan/mobil.html` |
-| Essen (Ernährung) | `ernaehrung/` (eine Ansicht für beide) | eigenes Home-Bildschirm-Symbol: `ernaehrung/` öffnen und „Zum Home-Bildschirm“ |
 
 `protokoll/` und `terminplan/` öffnen auf dem Handy automatisch die Handy-Ansicht. Mit `?desktop` (z. B. `protokoll/index.html?desktop`) bleibt die Desktop-Ansicht.
 
@@ -21,13 +20,6 @@ Beim Protokoll-Board und beim Terminplan ist die **Desktop-Datei die Vorlage**: 
 1. `Protokoll-Board.html` und/oder `Terminplan.html` auf GitHub in den Hauptordner hochladen („Add file → Upload files“).
 2. Im Hauptordner `npm install --prefix tools` (einmalig) und dann `node tools/aktualisieren.js` ausführen. Das Skript macht aus der hochgeladenen Datei die Desktop-Ansicht und erzeugt den Kern neu.
 3. Neue Bedienelemente (Knöpfe, Dialoge) bekommt die Handy-Ansicht von Hand dazu.
-
-- `ernaehrung/daten.js`: Startdaten der Ernährungs-App – Zutaten mit Nährwerten je 100 g und die Rezepte mit Bausteinen (Varianten) und Zubereitungswegen (Geräte, Zeit, Ort). Rezepte mit `neu: true` gelten als „Neu zum Ausprobieren“, bis sie einmal gegessen oder bewertet wurden; der Wochenplan streut davon einstellbar viele pro Woche ein.
-- `ernaehrung/restaurant.js`: Restaurant-Ratgeber – Regeln fürs Auswärtsessen und je Küche gute Gerichte (mit geschätzten Nährwerten), Bestell-Tipps und Zuckerfallen.
-- `ernaehrung/schaetzer.js`: „Erzählen“ – erkennt in frei diktiertem Text Lebensmittel, eigene Rezepte und Mengen und schätzt daraus die Nährwerte (läuft auf dem Gerät, ohne Internet).
-- `ernaehrung/sport.js`: „Sport erzählen“ – erkennt Sportarten mit Dauer, Strecke, Intensität oder Uhr-Kalorien sowie Übungen mit Wiederholungen (z. B. Kettlebell Swings, Liegestütze, Klimmzüge) und schätzt den Mehrverbrauch.
-- `ernaehrung/ziele.js`: Trainingsziele – Stufenpläne für freien Handstand (Ziel 1), Hände flach auf den Boden und Kraft, Tests mit Bestwerten (auch per Diktat), eine 35–40-Minuten-Einheit (10 Min. Warm-up, Handstand, Beweglichkeit, Kettlebell-Kraft im Wechsel A/B) und Bauchumfang statt Körpergewicht.
-- `ernaehrung/core.js`: Speicher, Nährwertrechnung, Tagesziel, Lage-Filter („Was geht hier gerade?“), Merkzettel, Rezept-Verlauf, Wochenplan und Einkaufsliste. `ernaehrung/app.js` ist die Oberfläche.
 
 Änderungen an diesen Regeln wirken deshalb am Desktop und auf dem Handy zugleich. Nur die Oberfläche ist je Ansicht eigen.
 
