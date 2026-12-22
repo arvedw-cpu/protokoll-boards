@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f3b4c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prozess">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon-192.png">
+<title>Prozess-Board</title>
+<style>
+:root{--ink:#1f2933;--mute:#6b7684;--line:#dfe3e8;--bar:#fff;--btn:#f2f4f7;--blue:#2d6cdf;--red:#c62828;--bg:#f3f4f6;--warn:#7a5b00;
+  --ff:"Segoe UI",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 var(--ff);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bar);border-radius:8px;padding:0 10px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:hover{background:var(--btn)}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.danger{color:var(--red)}
+button:disabled{opacity:.4;cursor:default}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;background:#fff;min-height:34px;padding:0 8px}
+textarea{padding:6px 8px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+
+/* Kopfleiste */
+#top{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;background:var(--bar);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+#top .sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:none}
+#bProj{display:block;flex:none;font-weight:700;font-size:15px;border:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;line-height:34px}
+#saved{color:var(--mute);font-size:12px;white-space:nowrap}
+#top .sp{flex:1}
+#zoomL{min-width:52px;font-variant-numeric:tabular-nums}
+#bak{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:29;display:flex;align-items:center;gap:8px;background:#fff4d6;border:1px solid #e0a800;border-radius:10px;padding:4px 4px 4px 12px;font-size:13px;box-shadow:0 4px 14px #0002}
+
+/* Zeichenfläche */
+#vp{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:fixed;left:0;right:0;bottom:0;top:47px;overflow:hidden;touch-action:none;cursor:default;
+  background-color:#f7f7f5;background-image:radial-gradient(#d7d9dd 1px,transparent 1px);background-size:24px 24px}
+#vp.pan,#vp.space{cursor:grab}
+#vp.panning{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#world svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
+#links{pointer-events:none}
+#links path.hit{pointer-events:stroke;cursor:pointer}
+
+.lane{position:absolute}
+.lhd{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.2;padding:10px;border-radius:3px;box-shadow:0 1px 3px #0002;cursor:pointer;overflow:hidden;overflow-wrap:anywhere}
+.shd{position:absolute;border:1.5px solid #222;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;background:#fff;border-radius:2px}
+.shd span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+
+.frame{position:absolute;border:1.5px solid #9aa3ad;border-radius:6px;background:#ffffff66}
+.frame .ft{position:absolute;left:0;bottom:100%;margin-bottom:4px;font-size:15px;font-weight:600;color:#4b5563;white-space:nowrap;cursor:move;padding:2px 4px;border-radius:4px}
+.frame.sel{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+
+.note{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;cursor:default;user-select:none;-webkit-user-select:none}
+.note .bg{position:absolute;inset:0;border-radius:2px;box-shadow:0 2px 4px #00000026,0 1px 1px #00000014}
+.note.ms .bg{inset:14.6%;transform:rotate(45deg);border:1.5px solid #222;border-radius:2px}
+.note .tx{position:relative;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:100%;overflow:hidden;font-size:15px;line-height:1.25;color:#1d1d1f;width:100%}
+.note.ms .tx{width:62%;padding:2px}
+.note.dur .tx{font-size:13px}
+.note .du{position:absolute;right:4px;bottom:3px;font-size:11px;color:#0009;background:#fff9;border-radius:6px;padding:0 4px;font-variant-numeric:tabular-nums}
+.note .dt{position:absolute;left:0;top:100%;margin-top:3px;font-size:11px;color:var(--mute);white-space:nowrap}
+.note.sel .bg{outline:2px solid var(--blue);outline-offset:2px}
+.note.ms.sel .bg{outline-offset:3px}
+.note.hit .bg{box-shadow:0 0 0 4px #f5a62366,0 2px 4px #0003}
+.note textarea{position:relative;z-index:2;width:calc(100% - 8px);height:calc(100% - 8px);border:0;background:transparent;resize:none;text-align:center;font-size:15px;line-height:1.25;padding:8px 6px;outline:none;min-height:0}
+.note.ms textarea{width:66%;height:60%}
+.hdl{position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--blue);z-index:3}
+.hdl.rs{right:-7px;bottom:-7px;cursor:nwse-resize;border-radius:3px}
+.hdl.ln{right:-24px;top:calc(50% - 7px);cursor:crosshair;background:var(--blue)}
+#marq{position:absolute;border:1px solid var(--blue);background:#2d6cdf14;pointer-events:none}
+
+/* Zeitachse (bleibt oben stehen) */
+#ruler{position:fixed;left:0;right:0;top:47px;height:44px;z-index:20;background:#fffffff2;border-bottom:1px solid var(--line);overflow:hidden;pointer-events:none}
+#ruler div{position:absolute;top:0;height:100%;border-left:1px solid #cfd4da;font-size:11px;color:#4b5563;padding-left:4px;white-space:nowrap}
+#ruler .m{height:22px;font-weight:600;font-size:12px;border-left-color:#9aa3ad}
+#ruler .w{top:22px;height:22px;color:var(--mute)}
+#ruler .t{top:0;height:44px;border-left:2px solid #d62d20;padding:0}
+
+/* Leiste zur Auswahl */
+#selbar{position:fixed;z-index:25;display:flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 6px 18px #0002;flex-wrap:wrap;max-width:calc(100vw - 16px)}
+#selbar .c{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:1px solid #0003}
+#selbar .c.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+#selbar button:not(.c){min-height:30px;padding:0 8px}
+
+/* Seitenleiste / Dialoge */
+.pop{position:fixed;z-index:40;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0003;padding:12px;max-height:80vh;overflow:auto;min-width:220px}
+.pop h3{margin:0 0 8px;font-size:15px}
+.mi{display:flex;flex-direction:column;min-width:240px}
+.mi button{border:0;justify-content:flex-start;border-radius:6px;min-height:34px}
+.mi hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.mi .on{font-weight:700}
+dialog{border:0;border-radius:14px;padding:0;box-shadow:0 20px 50px #0004;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 40px)}
+dialog::backdrop{background:#0005}
+.dh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dh h3{margin:0;flex:1;font-size:16px}
+.db{padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:calc(100vh - 170px)}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--line)}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute)}
+.f>input,.f>select,.f>textarea{color:var(--ink);font-size:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.hint{color:var(--mute);font-size:12.5px;margin:0}
+.lrow{display:flex;align-items:center;gap:6px;padding:4px 0}
+.lrow input[type=text]{flex:1}
+.lrow .sw{width:22px;height:22px;border-radius:4px;border:1px solid #0003;flex:none}
+.lrow select{width:110px}
+.lsec{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.lsec>.lrow input[type=text]{font-weight:600}
+.dep{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+.dep input[type=checkbox]{margin-top:3px;width:18px;height:18px;min-height:0}
+.dep small{color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,200%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:60;transition:transform .2s;max-width:calc(100% - 24px)}
+#toast.show{transform:translate(-50%,0)}
+#toast button{background:none;color:#fff;border-color:#fff6;min-height:28px}
+#help{position:fixed;right:12px;bottom:12px;z-index:15;color:var(--mute);font-size:12px;background:#fffd;border-radius:8px;padding:4px 8px;pointer-events:none}
+@media (max-width:700px){ #help{display:none} #bProj{max-width:140px} }
+@media print{ #top,#selbar,#help,#bak,#toast{display:none!important} #vp{top:0} }
+</style>
+</head>
+<body>
+<div id="top">
+  <button id="bProj" title="Boards">Prozess-Board ▾</button><span id="saved"></span>
+  <span class="sep"></span>
+  <button id="bUndo" title="Rückgängig (Strg+Z)">↶</button><button id="bRedo" title="Wiederholen (Strg+Y)">↷</button>
+  <span class="sep"></span>
+  <button id="bNote" title="Neue Haftnotiz (N) – oder Doppelklick auf die Fläche">＋ Notiz</button>
+  <button id="bMs" title="Neuer Meilenstein (M)">◆ Meilenstein</button>
+  <button id="bFrame" title="Rahmen um die Auswahl bzw. neuer Rahmen (G)">▭ Rahmen</button>
+  <button id="bLanes" title="Abschnitte und Swimlanes bearbeiten">☰ Bahnen</button>
+  <button id="bAxis" title="Zeitachse ein-/ausblenden (T)">Zeitachse</button>
+  <span class="sep"></span>
+  <button id="bOut" title="Verkleinern">−</button><button id="zoomL" title="Alles zeigen">100 %</button><button id="bIn" title="Vergrößern">＋</button>
+  <button id="bPan" title="Hand: Fläche verschieben (auf Touch-Geräten immer mit einem Finger)">✋</button>
+  <span class="sp"></span>
+  <button id="bTp" title="Als Rahmenterminplan an den Terminplan übergeben">→ Terminplan</button>
+  <button id="bMore" title="Menü">⋯</button>
+</div>
+<div id="bak" hidden><span id="bakT"></span><button class="pri" id="bakGo">Sichern</button><button id="bakNo">Später</button></div>
+<div id="vp"><div id="world"><svg id="bgs"></svg><div id="lanes"></div><div id="frames"></div><svg id="links"></svg><div id="notes"></div><div id="marq" hidden></div></div></div>
+<div id="ruler" hidden></div>
+<div id="selbar" hidden></div>
+<div id="help">Doppelklick: Notiz · Ziehen auf der Fläche: auswählen · Leertaste/Mittelklick/✋: verschieben · Strg+Mausrad: Zoom</div>
+<div id="pop" class="pop" hidden></div>
+<dialog id="dlg"><div class="dh"><h3 id="dT"></h3><button id="dX">Schließen</button></div><div class="db" id="dB"></div><div class="df" id="dF"></div></dialog>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tBtn" hidden></button></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36).slice(-5)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const DAY=864e5;
+const D=s=>{ const [y,m,d]=s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
+const iso=d=>d.toISOString().slice(0,10);
+const addDays=(d,n)=>new Date(d.getTime()+n*DAY);
+const todayUTC=()=>{ const t=new Date(); return new Date(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())); };
+const fmtD=d=>pad(d.getUTCDate())+'.'+pad(d.getUTCMonth()+1)+'.'+String(d.getUTCFullYear()).slice(2);
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const isoWeek=d=>{ const t=new Date(d); t.setUTCDate(t.getUTCDate()+3-(t.getUTCDay()+6)%7); const y=new Date(Date.UTC(t.getUTCFullYear(),0,4)); return 1+Math.round(((t-y)/DAY-3+(y.getUTCDay()+6)%7)/7); };
+
+/* Farben der Haftnotizen. k = Farbname im Terminplan (für Kategorien und Owner bei der Übergabe). */
+const COLORS=[
+  {k:'hellgelb',n:'Gelb',bg:'#FFF38A'},{k:'dunkelgelb',n:'Ocker',bg:'#F4D35E'},{k:'orange',n:'Orange',bg:'#FFB673'},{k:'rot',n:'Rot',bg:'#F7908F'},
+  {k:'rosa',n:'Rosa',bg:'#F8BBD0'},{k:'flieder',n:'Flieder',bg:'#D3BCF2'},{k:'hellblau',n:'Hellblau',bg:'#A6D2F7'},{k:'tuerkis',n:'Türkis',bg:'#8EDBD1'},
+  {k:'hellgruen',n:'Grün',bg:'#BDE58A'},{k:'hellgrau',n:'Grau',bg:'#E1E4E8'},{k:'weiss',n:'Weiß',bg:'#FFFFFF'}];
+const colBg=k=>(COLORS.find(c=>c.k===k)||COLORS[0]).bg;
+
+/* ================= Speicher ================= */
+const store={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }};
+const PK=id=>'pz:p:'+id;
+let B=null, UNDO=[], REDO=[];
+const VIEW={x:0,y:0,z:1};
+
+/* Datenmodell
+   B = {id,title, notes[{id,x,y,w,h,text,color,shape:'note'|'ms',dur?}], frames[{id,x,y,w,h,title}],
+        sections[{id,title,lanes[{id,title,color,h}]}], links[{id,from,to}], axis{start,ppd}, showAxis, view{x,y,z}}
+   Abschnitte liegen untereinander ab y=0, jeder mit seinen Bahnen; Notizen stehen frei mit x/y (Weltkoordinaten). */
+const LX=-300, LHW=230, SHW=46, SEC_GAP=140, NOTE=160, MS=170;
+function blank(title){
+  const t=todayUTC();
+  return {id:uid(),title:title||'Neues Prozess-Board',notes:[],frames:[],links:[],
+    sections:[{id:uid(),title:'Abschnitt 1',lanes:[{id:uid(),title:'Bahn 1',color:'hellgelb',h:240},{id:uid(),title:'Bahn 2',color:'hellblau',h:240}]}],
+    axis:{start:iso(addDays(t,-((t.getUTCDay()+6)%7))),ppd:12},showAxis:false};
+}
+function norm(b){
+  b.id=b.id||uid(); b.title=b.title||'Prozess-Board'; b.notes=b.notes||[]; b.frames=b.frames||[]; b.links=b.links||[]; b.sections=b.sections||[];
+  if(!b.axis||!/^\d{4}-\d{2}-\d{2}$/.test(b.axis.start||'')) b.axis={start:blank().axis.start,ppd:(b.axis&&+b.axis.ppd)||12};
+  b.axis.ppd=+b.axis.ppd||12;
+  for(const s of b.sections){ s.id=s.id||uid(); s.title=s.title||'Abschnitt'; s.lanes=s.lanes||[]; for(const l of s.lanes){ l.id=l.id||uid(); l.title=l.title??''; l.color=COLORS.some(c=>c.k===l.color)?l.color:'hellgelb'; l.h=Math.max(80,+l.h||240); } }
+  // Notizen ohne Position (z. B. aus einer Importdatei): in ihre Bahn setzen, nebeneinander nach „col“
+  const geo=laneGeo(b);
+  for(const n of b.notes){
+    n.id=n.id||uid(); n.text=n.text??''; n.shape=n.shape==='ms'||n.shape==='diamond'?'ms':'note';
+    n.color=COLORS.some(c=>c.k===n.color)?n.color:(n.lane&&geo.byLane.get(n.lane)?geo.byLane.get(n.lane).lane.color:n.shape==='ms'?'rot':'hellgelb');
+    n.w=+n.w||(n.shape==='ms'?MS:NOTE); n.h=+n.h||(n.shape==='ms'?MS:NOTE);
+    if(n.x==null&&n.col!=null) n.x=40+n.col*(NOTE+30);
+    if(n.y==null){ const g=n.lane&&geo.byLane.get(n.lane), sc=geo.secs.find(x=>x.sec.id===n.section)||geo.secs[0];
+      n.y=g?g.y+12+(n.stack|0)*(n.h+16):(sc?sc.y:0)-n.h-40; }
+    n.x=+n.x||0; n.y=+n.y||0; if(n.dur!=null&&!(+n.dur>0)) delete n.dur; else if(n.dur!=null) n.dur=Math.round(+n.dur);
+    delete n.col; delete n.stack; delete n.lane; delete n.section;
+  }
+  const ids=new Set(b.notes.map(n=>n.id)); b.links=b.links.filter(l=>ids.has(l.from)&&ids.has(l.to)&&l.from!==l.to); b.links.forEach(l=>l.id=l.id||uid());
+  for(const f of b.frames){ f.id=f.id||uid(); f.title=f.title??'Rahmen'; }
+  return b;
+}
+/* Lage der Abschnitte und Bahnen */
+function laneGeo(b=B){
+  const secs=[], byLane=new Map(); let y=0;
+  for(const s of b.sections){
+    const top=y; const lanes=[];
+    for(const l of s.lanes){ const g={lane:l,sec:s,y,h:l.h}; lanes.push(g); byLane.set(l.id,g); y+=l.h; }
+    if(!s.lanes.length) y+=120;
+    secs.push({sec:s,y:top,h:y-top,lanes}); y+=SEC_GAP;
+  }
+  return {secs,byLane,bottom:y-SEC_GAP};
+}
+const laneAt=(y,geo=laneGeo())=>{ for(const s of geo.secs) for(const g of s.lanes) if(y>=g.y&&y<g.y+g.h) return g; return null; };
+const cy=n=>n.y+n.h/2, cx=n=>n.x+n.w/2;
+
+/* ---------- Speichern, Rückgängig ---------- */
+const snap=()=>JSON.stringify(Object.assign({},B,{view:undefined}));
+let saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(flush,300); }
+function flush(){ clearTimeout(saveT); saveT=null; if(!B) return; B.view={...VIEW}; B.modified=Date.now();
+  const ok=store.set(PK(B.id),B); const ps=store.get('pz:projects',[]), e=ps.find(p=>p.id===B.id);
+  if(e){ e.title=B.title; e.modified=B.modified; } else ps.push({id:B.id,title:B.title,modified:B.modified}); store.set('pz:projects',ps); store.set('pz:last',B.id);
+  const d=new Date(); $('#saved').textContent=ok?`Gespeichert ${pad(d.getHours())}:${pad(d.getMinutes())}`:'⚠ Nicht gespeichert – bitte exportieren'; bakShow(); }
+addEventListener('pagehide',()=>{ if(saveT) flush(); });
+function push(before){ if(before===snap()) return false; UNDO.push(before); if(UNDO.length>200) UNDO.shift(); REDO=[]; save(); return true; }
+function act(fn){ const b=snap(); const r=fn(); push(b); render(); return r; }
+function restore(json){ const v={...VIEW}; B=norm(JSON.parse(json)); Object.assign(VIEW,v); const ids=new Set(B.notes.map(n=>n.id)); [...SEL].forEach(i=>{ if(!ids.has(i)) SEL.delete(i); }); if(!B.frames.some(f=>f.id===SELF)) SELF=null; if(!B.links.some(l=>l.id===SELL)) SELL=null; }
+function undo(){ endEdit(); if(!UNDO.length) return; REDO.push(snap()); restore(UNDO.pop()); save(); render(); }
+function redo(){ endEdit(); if(!REDO.length) return; UNDO.push(snap()); restore(REDO.pop()); save(); render(); }
+
+/* ---------- Ansicht ---------- */
+const vp=$('#vp'), world=$('#world');
+function applyView(){ world.style.transform=`translate(${VIEW.x}px,${VIEW.y}px) scale(${VIEW.z})`; $('#zoomL').textContent=Math.round(VIEW.z*100)+' %'; vp.style.backgroundSize=`${24*VIEW.z}px ${24*VIEW.z}px`; vp.style.backgroundPosition=`${VIEW.x}px ${VIEW.y}px`; ruler(); placeSelbar(); }
+const vpRect=()=>vp.getBoundingClientRect();
+function toWorld(cxs,cys){ const r=vpRect(); return {x:(cxs-r.left-VIEW.x)/VIEW.z,y:(cys-r.top-VIEW.y-(B&&B.showAxis?0:0))/VIEW.z}; }
+function zoomAt(z,sx,sy){ const r=vpRect(); sx=sx??r.left+r.width/2; sy=sy??r.top+r.height/2; z=Math.max(.08,Math.min(3,z));
+  const w=toWorld(sx,sy); VIEW.z=z; VIEW.x=sx-r.left-w.x*z; VIEW.y=sy-r.top-w.y*z; applyView(); save(); }
+function bbox(items){ if(!items.length) return null; let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
+  for(const n of items){ x1=Math.min(x1,n.x); y1=Math.min(y1,n.y); x2=Math.max(x2,n.x+n.w); y2=Math.max(y2,n.y+n.h); } return {x1,y1,x2,y2}; }
+function fit(){ const g=laneGeo(); const parts=[...B.notes,...B.frames,{x:LX-SHW-20,y:0,w:LHW+SHW+1400,h:Math.max(10,g.bottom)}]; const bb=bbox(parts); const r=vpRect();
+  const top=B.showAxis?50:10, z=Math.max(.08,Math.min(1,Math.min((r.width-40)/(bb.x2-bb.x1),(r.height-top-30)/(bb.y2-bb.y1))));
+  VIEW.z=z; VIEW.x=20-bb.x1*z+((r.width-40)-(bb.x2-bb.x1)*z)/2; VIEW.y=top-bb.y1*z; applyView(); save(); }
+
+/* ---------- Zeitachse ---------- */
+const x2d=x=>addDays(D(B.axis.start),Math.floor(x/B.axis.ppd));
+const d2x=d=>Math.round((D(typeof d==='string'?d:iso(d))-D(B.axis.start))/DAY)*B.axis.ppd;
+const durW=n=>Math.max(24,n.dur*B.axis.ppd);
+function ruler(){
+  const R=$('#ruler'); R.hidden=!B||!B.showAxis; if(R.hidden) return;
+  const r=vpRect(), x0=(-VIEW.x)/VIEW.z, x1=(r.width-VIEW.x)/VIEW.z, ppd=B.axis.ppd*VIEW.z;
+  const sx=x=>x*VIEW.z+VIEW.x;
+  let d=x2d(x0); d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)); let h='';
+  for(let i=0;i<60;i++){ const x=sx(d2x(d)); if(x>r.width) break; const nx=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)), w=sx(d2x(nx))-x;
+    h+=`<div class="m" style="left:${x}px;width:${w}px">${w>60?MON[d.getUTCMonth()]+' '+d.getUTCFullYear():w>26?MON[d.getUTCMonth()]:''}</div>`; d=nx; }
+  if(ppd*7>=18){ let w=x2d(x0); w=addDays(w,-((w.getUTCDay()+6)%7)); for(let i=0;i<400;i++){ const x=sx(d2x(w)); if(x>r.width) break;
+    h+=`<div class="w" style="left:${x}px">${ppd*7>=34?'KW '+isoWeek(w):''}${ppd*7>=90?' · '+pad(w.getUTCDate())+'.'+pad(w.getUTCMonth()+1)+'.':''}</div>`; w=addDays(w,7); } }
+  const tx=sx(d2x(todayUTC())); if(tx>=0&&tx<=r.width) h+=`<div class="t" style="left:${tx}px" title="heute"></div>`;
+  R.innerHTML=h;
+}
+
+/* ---------- Darstellung ---------- */
+const SEL=new Set(); let SELF=null, SELL=null, EDIT=null;
+function noteHTML(n){
+  const ms=n.shape==='ms', bar=B.showAxis&&n.dur&&!ms, w=bar?durW(n):n.w, sel=SEL.has(n.id);
+  const d=B.showAxis?x2d(ms?n.x+n.w/2:n.x):null;
+  return `<div class="note${ms?' ms':''}${bar?' dur':''}${sel?' sel':''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${w}px;height:${n.h}px">
+<div class="bg" style="background:${colBg(n.color)}"></div><div class="tx">${esc(n.text)}</div>
+${n.dur&&!ms?`<span class="du">${durTxt(n.dur)}</span>`:''}${d?`<span class="dt">${fmtD(d)}${bar?' – '+fmtD(addDays(d,n.dur-1)):''}</span>`:''}
+${sel&&SEL.size===1&&!EDIT?`${bar?'':'<span class="hdl rs" data-h="rs"></span>'}<span class="hdl ln" data-h="ln" title="Ziehen: Abhängigkeit zu einer anderen Notiz"></span>`:''}</div>`;
+}
+const durTxt=d=>d%7===0?(d/7)+' W':d+' T';
+function noteRect(n){ return {x:n.x,y:n.y,w:B.showAxis&&n.dur&&n.shape!=='ms'?durW(n):n.w,h:n.h}; }
+function linkPath(l){
+  const a=B.notes.find(n=>n.id===l.from), b=B.notes.find(n=>n.id===l.to); if(!a||!b) return '';
+  const A=noteRect(a), Bb=noteRect(b);
+  let x1=A.x+A.w, y1=A.y+A.h/2, x2=Bb.x, y2=Bb.y+Bb.h/2;
+  if(a.shape==='ms') x1=A.x+A.w*0.85; if(b.shape==='ms') x2=Bb.x+Bb.w*0.15;
+  if(x2<x1-10){ // rückwärts oder übereinander: oben/unten anbinden
+    if(Bb.y>A.y+A.h){ x1=A.x+A.w/2; y1=A.y+A.h; x2=Bb.x+Bb.w/2; y2=Bb.y; return `M${x1},${y1} C${x1},${y1+60} ${x2},${y2-60} ${x2},${y2}`; }
+    if(Bb.y+Bb.h<A.y){ x1=A.x+A.w/2; y1=A.y; x2=Bb.x+Bb.w/2; y2=Bb.y+Bb.h; return `M${x1},${y1} C${x1},${y1-60} ${x2},${y2+60} ${x2},${y2}`; }
+  }
+  const dx=Math.max(40,Math.abs(x2-x1)/2); return `M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`;
+}
+function drawLinks(){
+  $('#links').innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker>
+<marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2d6cdf"/></marker></defs>`+
+  B.links.map(l=>{ const d=linkPath(l), s=SELL===l.id; return d?`<path d="${d}" fill="none" stroke="${s?'#2d6cdf':'#4b5563'}" stroke-width="${s?3:2}" marker-end="url(#${s?'ahs':'ah'})"/><path class="hit" data-link="${l.id}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`:''; }).join('')+
+  (LDRAG?`<path d="M${LDRAG.x1},${LDRAG.y1} L${LDRAG.x2},${LDRAG.y2}" stroke="#2d6cdf" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ahs)"/>`:'');
+}
+function render(){
+  if(!B) return;
+  $('#bProj').textContent=(B.title||'Prozess-Board')+' ▾'; document.title=B.title+' · Prozess-Board';
+  $('#bUndo').disabled=!UNDO.length; $('#bRedo').disabled=!REDO.length; $('#bAxis').classList.toggle('on',!!B.showAxis);
+  const geo=laneGeo(), right=Math.max(2600,...B.notes.map(n=>n.x+noteRect(n).w+600),...B.frames.map(f=>f.x+f.w+600));
+  // Bahnen: Hintergrundstreifen, Kopf links, Abschnitts-Klammer
+  let bg='', lh='';
+  for(const s of geo.secs){
+    lh+=`<div class="shd" data-sec="${s.sec.id}" style="left:${LX-SHW-14}px;top:${s.y}px;width:${SHW}px;height:${Math.max(60,s.h)}px" title="Abschnitt bearbeiten"><span>${esc(s.sec.title)}</span></div>`;
+    s.lanes.forEach((g,i)=>{
+      bg+=`<rect x="${LX}" y="${g.y}" width="${right-LX}" height="${g.h}" fill="${i%2?'#00000005':'#ffffff80'}" stroke="#d5d9de" stroke-width="1"/>`;
+      lh+=`<div class="lhd" data-lane="${g.lane.id}" style="left:${LX+6}px;top:${g.y+8}px;width:${LHW-12}px;height:${g.h-16}px;background:${colBg(g.lane.color)}" title="Bahn bearbeiten">${esc(g.lane.title)}</div>`;
+    });
+  }
+  if(B.showAxis){ const x0=LX+LHW, x1=right; let d=x2d(x0); d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1));
+    for(let i=0;i<120;i++){ const x=d2x(d); if(x>x1) break; if(x>=x0) bg+=`<line x1="${x}" y1="${-2000}" x2="${x}" y2="${geo.bottom+2000}" stroke="#9aa3ad" stroke-width="1" stroke-dasharray="4 6"/>`; d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)); }
+    const tx=d2x(todayUTC()); bg+=`<line x1="${tx}" y1="-2000" x2="${tx}" y2="${geo.bottom+2000}" stroke="#d62d20" stroke-width="2" opacity=".5"/>`; }
+  $('#bgs').innerHTML=bg; $('#lanes').innerHTML=lh;
+  $('#frames').innerHTML=B.frames.map(f=>`<div class="frame${SELF===f.id?' sel':''}" data-fid="${f.id}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px"><div class="ft" data-fid="${f.id}">${esc(f.title)}</div>${SELF===f.id?'<span class="hdl rs" data-h="frs"></span>':''}</div>`).join('');
+  $('#notes').innerHTML=B.notes.map(noteHTML).join('');
+  fitText(); drawLinks(); applyView(); selbar();
+  if(EDIT) startEdit(EDIT,true);
+}
+function fitText(ids){ // Text verkleinern, bis er in die Notiz passt
+  for(const el of $('#notes').children){ if(ids&&!ids.includes(el.dataset.id)) continue; const t=el.querySelector('.tx'); if(!t) continue;
+    let fs=el.classList.contains('dur')?13:15; t.style.fontSize=fs+'px';
+    while(fs>8&&t.scrollHeight>el.clientHeight*(el.classList.contains('ms')?.62:1)+1){ fs-=1; t.style.fontSize=fs+'px'; } }
+}
+
+/* ---------- Auswahl-Leiste ---------- */
+const selNotes=()=>B.notes.filter(n=>SEL.has(n.id));
+function selbar(){
+  const bar=$('#selbar'), ns=selNotes();
+  if(EDIT||(!ns.length&&!SELF&&!SELL)){ bar.hidden=true; return; }
+  let h='';
+  if(ns.length){ const c=ns.every(n=>n.color===ns[0].color)?ns[0].color:null;
+    h+=COLORS.map(x=>`<button class="c${x.k===c?' on':''}" data-col="${x.k}" title="${x.n}" style="background:${x.bg}"></button>`).join('');
+    h+=`<button data-a="shape" title="Notiz ↔ Meilenstein (Raute)">${ns.every(n=>n.shape==='ms')?'▢ Notiz':'◆ Raute'}</button>`;
+    if(ns.length===1) h+=`<button data-a="edit">Text</button><button data-a="info">Dauer / Datum …</button>`;
+    else h+=`<button data-a="dur">Dauer …</button>`;
+    if(ns.length>1) h+=`<button data-a="alignT" title="Oben bündig">⤒ bündig</button><button data-a="dist" title="Gleichmäßig von links nach rechts verteilen">↔ verteilen</button><button data-a="row" title="In eine Reihe legen (Reihenfolge von links nach rechts)">→ Reihe</button><button data-a="group" title="Rahmen um die Auswahl">▭ Rahmen</button>`;
+    if(ns.length===2) h+=`<button data-a="link" title="Pfeil von der linken zur rechten Notiz">→ Pfeil</button>`;
+    h+=`<button data-a="dup" title="Duplizieren (Strg+D)">Duplizieren</button><button data-a="front" title="Nach vorne">⇧</button><button class="danger" data-a="del" title="Löschen (Entf)">Löschen</button>`;
+  } else if(SELF){ h+=`<button data-a="ftitle">Titel …</button><button data-a="fsel">Inhalt auswählen</button><button class="danger" data-a="fdel">Rahmen löschen</button><button class="danger" data-a="fdelall">Mit Inhalt löschen</button>`; }
+  else if(SELL){ h+=`<button data-a="lrev">Richtung umkehren</button><button class="danger" data-a="ldel">Pfeil löschen</button>`; }
+  bar.innerHTML=h; bar.hidden=false; placeSelbar();
+}
+function placeSelbar(){
+  const bar=$('#selbar'); if(bar.hidden||!B) return; const r=vpRect();
+  let bb=null; const ns=selNotes();
+  if(ns.length) bb=bbox(ns.map(noteRect)); else if(SELF){ const f=B.frames.find(f=>f.id===SELF); if(f) bb=bbox([f]); }
+  else if(SELL){ const el=$(`[data-link="${SELL}"]`); if(el){ const b=el.getBBox(); bb={x1:b.x,y1:b.y,x2:b.x+b.width,y2:b.y+b.height}; } }
+  if(!bb){ bar.hidden=true; return; }
+  const sx=bb.x1*VIEW.z+VIEW.x+r.left, sy=bb.y1*VIEW.z+VIEW.y+r.top, bw=bar.offsetWidth, bh=bar.offsetHeight;
+  let top=sy-bh-(SELF?34:14); if(top<r.top+(B.showAxis?50:6)) top=(bb.y2*VIEW.z+VIEW.y+r.top)+16;
+  bar.style.left=Math.max(8,Math.min(innerWidth-bw-8,sx))+'px'; bar.style.top=Math.max(r.top+4,Math.min(innerHeight-bh-8,top))+'px';
+}
+$('#selbar').addEventListener('pointerdown',e=>e.stopPropagation());
+$('#selbar').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const ns=selNotes();
+  if(b.dataset.col){ act(()=>ns.forEach(n=>n.color=b.dataset.col)); return; }
+  const a=b.dataset.a;
+  if(a==='shape'){ const toMs=!ns.every(n=>n.shape==='ms'); act(()=>ns.forEach(n=>{ const c=[cx(n),cy(n)]; n.shape=toMs?'ms':'note'; n.w=n.h=toMs?MS:NOTE; n.x=c[0]-n.w/2; n.y=c[1]-n.h/2; if(toMs) delete n.dur; })); }
+  if(a==='edit') startEdit(ns[0].id);
+  if(a==='info') noteInfo(ns[0]);
+  if(a==='dur') durDialog(ns);
+  if(a==='alignT') act(()=>{ const y=Math.min(...ns.map(n=>n.y)); ns.forEach(n=>n.y=y); });
+  if(a==='dist') act(()=>{ const s=ns.slice().sort((p,q)=>p.x-q.x), x1=s[0].x, x2=s[s.length-1].x, tot=s.reduce((t,n)=>t+n.w,0)-s[s.length-1].w; const gap=(x2-x1-tot)/(s.length-1); let x=x1; s.forEach(n=>{ n.x=Math.round(x); x+=n.w+Math.max(gap,10); }); });
+  if(a==='row') act(()=>{ const s=ns.slice().sort((p,q)=>p.x-q.x||p.y-q.y), y=s[0].y; let x=s[0].x; s.forEach(n=>{ n.x=x; n.y=n.shape==='ms'?y-(n.h-NOTE)/2:y; x+=noteRect(n).w+30; }); });
+  if(a==='group') makeFrame(ns);
+  if(a==='link'){ const [p,q]=ns.slice().sort((p,q)=>p.x-q.x); addLink(p.id,q.id); }
+  if(a==='dup') duplicate();
+  if(a==='front') act(()=>{ B.notes=B.notes.filter(n=>!SEL.has(n.id)).concat(ns); });
+  if(a==='del') delSel();
+  const f=B.frames.find(f=>f.id===SELF);
+  if(a==='ftitle'&&f) askText('Titel des Rahmens',f.title).then(v=>{ if(v!=null) act(()=>f.title=v); });
+  if(a==='fsel'&&f){ SEL.clear(); inFrame(f).forEach(n=>SEL.add(n.id)); SELF=null; render(); }
+  if(a==='fdel'&&f){ act(()=>{ B.frames=B.frames.filter(x=>x!==f); SELF=null; }); }
+  if(a==='fdelall'&&f){ act(()=>{ const ids=new Set(inFrame(f).map(n=>n.id)); B.notes=B.notes.filter(n=>!ids.has(n.id)); B.links=B.links.filter(l=>!ids.has(l.from)&&!ids.has(l.to)); B.frames=B.frames.filter(x=>x!==f); SELF=null; }); toast('Rahmen gelöscht.','Rückgängig',undo); }
+  const l=B.links.find(l=>l.id===SELL);
+  if(a==='lrev'&&l) act(()=>{ [l.from,l.to]=[l.to,l.from]; });
+  if(a==='ldel'&&l) act(()=>{ B.links=B.links.filter(x=>x!==l); SELL=null; });
+});
+const inFrame=f=>B.notes.filter(n=>cx(n)>=f.x&&cx(n)<=f.x+f.w&&cy(n)>=f.y&&cy(n)<=f.y+f.h);
+
+/* ---------- Bearbeiten ---------- */
+function newNote(x,y,ms){
+  const g=laneAt(y), n={id:uid(),text:'',shape:ms?'ms':'note',color:ms?'rot':g?g.lane.color:'hellgelb',w:ms?MS:NOTE,h:ms?MS:NOTE};
+  n.x=Math.round(x-n.w/2); n.y=Math.round(y-n.h/2);
+  if(g&&!ms){ n.y=Math.round(Math.min(Math.max(n.y,g.y+8),g.y+g.h-n.h-8)); }
+  const b=snap(); B.notes.push(n); SEL.clear(); SEL.add(n.id); SELF=null; SELL=null; render(); startEdit(n.id,false,b);
+}
+function addLink(from,to){ if(from===to||B.links.some(l=>l.from===from&&l.to===to)) return; act(()=>B.links.push({id:uid(),from,to})); }
+function delSel(){
+  if(SELL){ act(()=>{ B.links=B.links.filter(l=>l.id!==SELL); SELL=null; }); return; }
+  if(SELF){ act(()=>{ B.frames=B.frames.filter(f=>f.id!==SELF); SELF=null; }); return; }
+  if(!SEL.size) return; const n=SEL.size;
+  act(()=>{ B.notes=B.notes.filter(x=>!SEL.has(x.id)); B.links=B.links.filter(l=>!SEL.has(l.from)&&!SEL.has(l.to)); SEL.clear(); });
+  toast(n===1?'Notiz gelöscht.':`${n} Notizen gelöscht.`,'Rückgängig',undo);
+}
+let CLIP=null;
+function copySel(){ const ns=selNotes(); if(!ns.length) return; const ids=new Set(ns.map(n=>n.id)); CLIP={notes:JSON.parse(JSON.stringify(ns)),links:B.links.filter(l=>ids.has(l.from)&&ids.has(l.to)).map(l=>({...l}))}; store.set('pz:clip',CLIP); }
+function paste(dx=30,dy=30){ const c=CLIP||store.get('pz:clip',null); if(!c||!c.notes.length) return; const map=new Map();
+  act(()=>{ SEL.clear(); for(const n of c.notes){ const m={...JSON.parse(JSON.stringify(n)),id:uid(),x:n.x+dx,y:n.y+dy}; map.set(n.id,m.id); B.notes.push(m); SEL.add(m.id); }
+    for(const l of c.links) B.links.push({id:uid(),from:map.get(l.from),to:map.get(l.to)}); });
+  CLIP={notes:c.notes.map(n=>({...n,x:n.x+dx,y:n.y+dy})),links:c.links}; }
+function duplicate(){ copySel(); paste(); }
+function makeFrame(ns){
+  let r; if(ns&&ns.length){ const bb=bbox(ns.map(noteRect)); r={x:bb.x1-30,y:bb.y1-30,w:bb.x2-bb.x1+60,h:bb.y2-bb.y1+60}; }
+  else{ const c=toWorld(vpRect().left+vpRect().width/2,vpRect().top+vpRect().height/2); r={x:c.x-300,y:c.y-200,w:600,h:400}; }
+  act(()=>{ const f={id:uid(),title:'Rahmen',...r}; B.frames.push(f); SEL.clear(); SELF=f.id; });
+  askText('Titel des Rahmens','Rahmen').then(v=>{ const f=B.frames.find(f=>f.id===SELF); if(v!=null&&f){ f.title=v; save(); render(); } });
+}
+/* Text direkt in der Notiz bearbeiten */
+let EDITB=null;
+function startEdit(id,again,before){
+  const el=$(`.note[data-id="${id}"]`), n=B.notes.find(n=>n.id===id); if(!el||!n) return;
+  if(!again){ EDIT=id; EDITB=before||snap(); }
+  el.querySelector('.tx').hidden=true; el.querySelectorAll('.hdl').forEach(h=>h.remove());
+  const t=document.createElement('textarea'); t.value=n.text; el.append(t); $('#selbar').hidden=true;
+  t.addEventListener('pointerdown',e=>e.stopPropagation());
+  t.addEventListener('input',()=>{ n.text=t.value; });
+  t.addEventListener('keydown',e=>{ if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){ e.preventDefault(); endEdit(); } e.stopPropagation(); });
+  t.addEventListener('blur',()=>setTimeout(()=>{ if(EDIT===id&&document.activeElement!==t) endEdit(); },0));
+  t.focus(); setTimeout(()=>{ if(document.activeElement!==t&&EDIT===id) t.focus(); t.setSelectionRange(t.value.length,t.value.length); },0);
+}
+function endEdit(){
+  if(!EDIT) return; const id=EDIT, n=B.notes.find(n=>n.id===id); EDIT=null;
+  if(n){ n.text=n.text.replace(/\s+$/,''); }
+  if(n&&!n.text.trim()&&EDITB&&!JSON.parse(EDITB).notes.some(x=>x.id===id)){ B.notes=B.notes.filter(x=>x!==n); SEL.delete(id); }
+  push(EDITB); EDITB=null; render();
+}
+
+/* ---------- Zeiger: auswählen, ziehen, verschieben, zoomen ---------- */
+let DRAG=null, LDRAG=null, PAN=null, HAND=false, SPACE=false; const PTR=new Map(); let PINCH=null, lastTap={t:0,x:0,y:0};
+function startPan(e){ PAN={sx:e.clientX,sy:e.clientY,vx:VIEW.x,vy:VIEW.y}; vp.classList.add('panning'); }
+vp.addEventListener('pointerdown',e=>{
+  if(e.target.closest('textarea')) return;
+  hidePop();
+  if(e.isPrimary){ PTR.clear(); PINCH=null; }
+  PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PTR.size===2){ const [a,b]=[...PTR.values()]; DRAG=null; PAN=null; LDRAG=null; $('#marq').hidden=true; PINCH={d:Math.hypot(a.x-b.x,a.y-b.y),z:VIEW.z,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,vx:VIEW.x,vy:VIEW.y}; return; }
+  if(EDIT) endEdit();
+  vp.setPointerCapture(e.pointerId);
+  const touch=e.pointerType==='touch', w=toWorld(e.clientX,e.clientY);
+  if(e.button===1||e.button===2||HAND||SPACE){ e.preventDefault(); startPan(e); return; }
+  const h=e.target.closest('[data-h]'), nEl=e.target.closest('.note'), fEl=e.target.closest('[data-fid]'), lk=e.target.closest('[data-link]'), lane=e.target.closest('[data-lane]'), sec=e.target.closest('[data-sec]');
+  if(h&&h.dataset.h==='ln'){ const n=B.notes.find(n=>n.id===nEl.dataset.id), r=noteRect(n); LDRAG={from:n.id,x1:r.x+r.w,y1:r.y+r.h/2,x2:w.x,y2:w.y}; drawLinks(); return; }
+  if(h&&h.dataset.h==='rs'){ const n=B.notes.find(n=>n.id===nEl.dataset.id); DRAG={mode:'rs',n,w0:n.w,h0:n.h,sx:w.x,sy:w.y,before:snap()}; return; }
+  if(h&&h.dataset.h==='frs'){ const f=B.frames.find(f=>f.id===fEl.dataset.fid); DRAG={mode:'frs',f,w0:f.w,h0:f.h,sx:w.x,sy:w.y,before:snap()}; return; }
+  if(nEl){ const id=nEl.dataset.id; SELL=null; SELF=null;
+    if(e.shiftKey||e.ctrlKey||e.metaKey){ SEL.has(id)?SEL.delete(id):SEL.add(id); render(); return; }
+    if(!SEL.has(id)){ SEL.clear(); SEL.add(id); render(); }
+    DRAG={mode:'move',sx:w.x,sy:w.y,items:selNotes().map(n=>({n,x:n.x,y:n.y})),frames:[],before:snap(),moved:false,tap:{id,t:Date.now(),x:e.clientX,y:e.clientY}}; return; }
+  if(fEl&&e.target.classList.contains('ft')){ const f=B.frames.find(f=>f.id===fEl.dataset.fid); SEL.clear(); SELL=null; SELF=f.id; render();
+    DRAG={mode:'move',sx:w.x,sy:w.y,items:inFrame(f).map(n=>({n,x:n.x,y:n.y})),frames:[{f,x:f.x,y:f.y}],before:snap(),moved:false}; return; }
+  if(lk){ SEL.clear(); SELF=null; SELL=lk.dataset.link; render(); return; }
+  if(lane){ laneMenu(lane.dataset.lane,e); return; }
+  if(sec){ secMenu(sec.dataset.sec,e); return; }
+  // leere Fläche: Doppeltipp = neue Notiz; Maus ziehen = Auswahlrahmen; Finger ziehen = verschieben
+  const now=Date.now();
+  if(now-lastTap.t<(touch?350:450)&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<(touch?30:6)){ lastTap={t:0}; e.preventDefault(); newNote(w.x,w.y); return; }
+  lastTap={t:now,x:e.clientX,y:e.clientY};
+  const had=SEL.size||SELF||SELL; if(!e.shiftKey){ SEL.clear(); SELF=null; SELL=null; }
+  if(had) render();
+  if(touch){ startPan(e); return; }
+  DRAG={mode:'marq',sx:w.x,sy:w.y,keep:new Set(SEL)};
+});
+vp.addEventListener('pointermove',e=>{
+  if(PTR.has(e.pointerId)) PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PINCH&&PTR.size===2){ const [a,b]=[...PTR.values()], d=Math.hypot(a.x-b.x,a.y-b.y), r=vpRect(), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    const z=Math.max(.08,Math.min(3,PINCH.z*d/PINCH.d)), wx=(PINCH.mx-r.left-PINCH.vx)/PINCH.z, wy=(PINCH.my-r.top-PINCH.vy)/PINCH.z;
+    VIEW.z=z; VIEW.x=mx-r.left-wx*z; VIEW.y=my-r.top-wy*z; applyView(); return; }
+  if(PAN){ VIEW.x=PAN.vx+e.clientX-PAN.sx; VIEW.y=PAN.vy+e.clientY-PAN.sy; applyView(); return; }
+  const w=toWorld(e.clientX,e.clientY);
+  if(LDRAG){ LDRAG.x2=w.x; LDRAG.y2=w.y; drawLinks(); const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.note');
+    document.querySelectorAll('.note.hit').forEach(x=>x.classList.remove('hit')); if(t&&t.dataset.id!==LDRAG.from) t.classList.add('hit'); return; }
+  if(!DRAG) return;
+  const dx=w.x-DRAG.sx, dy=w.y-DRAG.sy;
+  if(DRAG.mode==='move'){ if(!DRAG.moved&&Math.hypot(dx,dy)*VIEW.z<4) return; DRAG.moved=true;
+    for(const it of DRAG.items){ it.n.x=Math.round(it.x+dx); it.n.y=Math.round(it.y+dy); const el=$(`.note[data-id="${it.n.id}"]`); if(el){ el.style.left=it.n.x+'px'; el.style.top=it.n.y+'px'; } }
+    for(const it of DRAG.frames){ it.f.x=Math.round(it.x+dx); it.f.y=Math.round(it.y+dy); const el=$(`.frame[data-fid="${it.f.id}"]`); if(el){ el.style.left=it.f.x+'px'; el.style.top=it.f.y+'px'; } }
+    drawLinks(); $('#selbar').hidden=true; return; }
+  if(DRAG.mode==='rs'){ const n=DRAG.n; n.w=Math.max(60,Math.round(DRAG.w0+dx)); n.h=n.shape==='ms'?n.w:Math.max(50,Math.round(DRAG.h0+dy)); const el=$(`.note[data-id="${n.id}"]`); el.style.width=n.w+'px'; el.style.height=n.h+'px'; fitText([n.id]); drawLinks(); return; }
+  if(DRAG.mode==='frs'){ const f=DRAG.f; f.w=Math.max(80,Math.round(DRAG.w0+dx)); f.h=Math.max(60,Math.round(DRAG.h0+dy)); const el=$(`.frame[data-fid="${f.id}"]`); el.style.width=f.w+'px'; el.style.height=f.h+'px'; return; }
+  if(DRAG.mode==='marq'){ const x1=Math.min(DRAG.sx,w.x), y1=Math.min(DRAG.sy,w.y), x2=Math.max(DRAG.sx,w.x), y2=Math.max(DRAG.sy,w.y), m=$('#marq');
+    m.hidden=false; Object.assign(m.style,{left:x1+'px',top:y1+'px',width:(x2-x1)+'px',height:(y2-y1)+'px'});
+    SEL.clear(); DRAG.keep.forEach(i=>SEL.add(i)); for(const n of B.notes){ const r=noteRect(n); if(r.x<x2&&r.x+r.w>x1&&r.y<y2&&r.y+r.h>y1) SEL.add(n.id); }
+    document.querySelectorAll('.note').forEach(el=>el.classList.toggle('sel',SEL.has(el.dataset.id))); }
+});
+function endPtr(e){
+  PTR.delete(e.pointerId); if(PTR.size<2) PINCH=null;
+  if(PAN){ PAN=null; vp.classList.remove('panning'); save(); return; }
+  if(LDRAG){ const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.note'); const from=LDRAG.from; LDRAG=null; document.querySelectorAll('.note.hit').forEach(x=>x.classList.remove('hit'));
+    if(t&&t.dataset.id!==from) addLink(from,t.dataset.id); else drawLinks(); return; }
+  if(!DRAG) return; const d=DRAG; DRAG=null;
+  if(d.mode==='marq'){ if(!$('#marq').hidden){ $('#marq').hidden=true; render(); } return; }
+  if(d.mode==='move'&&!d.moved){ // Klick auf eine Notiz; zweiter Klick kurz danach = Text bearbeiten
+    if(d.tap){ const p=lastNoteTap; if(p.id===d.tap.id&&d.tap.t-p.t<400) { lastNoteTap={}; startEdit(d.tap.id); return; } lastNoteTap=d.tap; }
+    render(); return; }
+  if(d.mode==='move'&&B.showAxis) for(const it of d.items) if(it.n.dur||it.n.shape==='ms') snapDay(it.n);
+  push(d.before); render();
+}
+let lastNoteTap={};
+const snapDay=n=>{ const p=B.axis.ppd; if(n.shape==='ms'){ const c=Math.round((n.x+n.w/2)/p)*p+p/2; n.x=Math.round(c-n.w/2); } else n.x=Math.round(n.x/p)*p; };
+vp.addEventListener('pointerup',endPtr); vp.addEventListener('pointercancel',endPtr);
+vp.addEventListener('contextmenu',e=>e.preventDefault());
+vp.addEventListener('wheel',e=>{ e.preventDefault(); hidePop();
+  if(e.ctrlKey||e.metaKey){ zoomAt(VIEW.z*Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0022)),e.clientX,e.clientY); return; }
+  const k=e.deltaMode?30:1; VIEW.x-=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*k; if(!(e.shiftKey&&!e.deltaX)) VIEW.y-=e.deltaY*k; applyView(); save(); },{passive:false});
+addEventListener('resize',()=>{ if(B) applyView(); });
+
+/* ---------- Tastatur ---------- */
+addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input,textarea,select,dialog')) return;
+  const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
+  if(e.key===' '){ SPACE=true; vp.classList.add('space'); e.preventDefault(); return; }
+  if(mod&&k==='z'&&!e.shiftKey){ e.preventDefault(); undo(); return; }
+  if(mod&&(k==='y'||(k==='z'&&e.shiftKey))){ e.preventDefault(); redo(); return; }
+  if(mod&&k==='c'){ copySel(); return; }
+  if(mod&&k==='v'){ e.preventDefault(); paste(); return; }
+  if(mod&&k==='d'){ e.preventDefault(); duplicate(); return; }
+  if(mod&&k==='a'){ e.preventDefault(); SEL.clear(); B.notes.forEach(n=>SEL.add(n.id)); render(); return; }
+  if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); delSel(); return; }
+  if(e.key==='Escape'){ SEL.clear(); SELF=null; SELL=null; hidePop(); render(); return; }
+  if(e.key==='Enter'&&SEL.size===1){ e.preventDefault(); startEdit([...SEL][0]); return; }
+  if(e.key.startsWith('Arrow')&&SEL.size){ e.preventDefault(); const s=e.shiftKey?40:5; act(()=>selNotes().forEach(n=>{ if(e.key==='ArrowLeft') n.x-=s; if(e.key==='ArrowRight') n.x+=s; if(e.key==='ArrowUp') n.y-=s; if(e.key==='ArrowDown') n.y+=s; })); return; }
+  if(mod) return;
+  if(k==='n') $('#bNote').click(); if(k==='m') $('#bMs').click(); if(k==='g') $('#bFrame').click(); if(k==='t') $('#bAxis').click();
+  if(k==='+') zoomAt(VIEW.z*1.2); if(k==='-') zoomAt(VIEW.z/1.2); if(k==='0') fit();
+});
+addEventListener('keyup',e=>{ if(e.key===' '){ SPACE=false; vp.classList.remove('space'); } });
+
+/* ---------- Kopfleiste ---------- */
+const center=()=>{ const r=vpRect(); return toWorld(r.left+r.width/2,r.top+r.height/2); };
+$('#bUndo').onclick=undo; $('#bRedo').onclick=redo;
+$('#bNote').onclick=()=>{ const c=center(); newNote(c.x+(Math.random()-.5)*40,c.y+(Math.random()-.5)*40); };
+$('#bMs').onclick=()=>{ const c=center(); newNote(c.x,c.y,true); };
+$('#bFrame').onclick=()=>makeFrame(selNotes());
+$('#bAxis').onclick=()=>{ if(!B.showAxis){ axisDialog(true); return; } act(()=>B.showAxis=false); };
+$('#bIn').onclick=()=>zoomAt(VIEW.z*1.25); $('#bOut').onclick=()=>zoomAt(VIEW.z/1.25); $('#zoomL').onclick=fit;
+$('#bPan').onclick=()=>{ HAND=!HAND; $('#bPan').classList.toggle('on',HAND); vp.classList.toggle('pan',HAND); };
+$('#bLanes').onclick=lanesDialog;
+$('#bTp').onclick=tpDialog;
+
+/* ---------- Kleine Menüs und Dialoge ---------- */
+const pop=$('#pop');
+function hidePop(){ pop.hidden=true; }
+function popMenu(x,y,items){
+  pop.innerHTML=`<div class="mi">${items.map((it,i)=>it==='-'?'<hr>':`<button data-i="${i}" class="${it.danger?'danger':''} ${it.on?'on':''}" ${it.dis?'disabled':''}>${esc(it.label)}</button>`).join('')}</div>`;
+  pop.hidden=false; const w=pop.offsetWidth, h=pop.offsetHeight; pop.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px'; pop.style.top=Math.max(8,Math.min(innerHeight-h-8,y))+'px';
+  pop.onclick=e=>{ const b=e.target.closest('[data-i]'); if(!b) return; hidePop(); items[+b.dataset.i].fn(); };
+}
+document.addEventListener('pointerdown',e=>{ if(!pop.hidden&&!e.target.closest('#pop')&&!e.target.closest('#bMore,#bProj')) hidePop(); });
+const dlg=$('#dlg');
+function dialog(title,body,buttons){
+  $('#dT').textContent=title; $('#dB').innerHTML=body; $('#dF').innerHTML='';
+  for(const b of buttons||[]){ const el=document.createElement('button'); el.textContent=b.label; if(b.pri) el.className='pri'; if(b.danger) el.className='danger'; el.onclick=()=>{ if(b.fn&&b.fn()===false) return; dlg.close(); }; $('#dF').append(el); }
+  if(!dlg.open) dlg.showModal(); return $('#dB');
+}
+$('#dX').onclick=()=>dlg.close();
+dlg.addEventListener('close',()=>{ if(dlg.onclosed){ const f=dlg.onclosed; dlg.onclosed=null; f(); } });
+function askText(title,val,label='Text'){
+  return new Promise(res=>{ let v=null; dlg.onclosed=()=>res(v);
+    const b=dialog(title,`<label class="f">${esc(label)}<input id="aT" type="text" value="${esc(val||'')}"></label>`,[{label:'Abbrechen'},{label:'OK',pri:true,fn:()=>{ v=$('#aT').value.trim(); }}]);
+    const i=b.querySelector('#aT'); i.select(); i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ v=i.value.trim(); dlg.close(); } }); });
+}
+let toastT=null;
+function toast(msg,btn,fn){ $('#tMsg').textContent=msg; const b=$('#tBtn'); b.hidden=!btn; if(btn){ b.textContent=btn; b.onclick=()=>{ $('#toast').classList.remove('show'); fn(); }; } $('#toast').classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>$('#toast').classList.remove('show'),btn?7000:3500); }
+
+/* Dauer und Datum einer Notiz */
+function parseDur(s){ const m=String(s||'').trim().replace(',','.').match(/^(\d+(?:\.\d+)?)\s*([a-zA-Z]*)/); if(!m) return null; const v=+m[1], u=(m[2]||'w').toLowerCase()[0];
+  const d=u==='t'||u==='d'?v:u==='m'?v*30:v*7; return d>0?Math.max(1,Math.round(d)):null; }
+const durField=d=>d?(d%7===0?d/7+' W':d+' T'):'';
+function noteInfo(n){
+  const ms=n.shape==='ms', st=x2d(ms?n.x+n.w/2:n.x);
+  dialog(ms?'Meilenstein':'Notiz',`<label class="f">Text<textarea id="iT" rows="3">${esc(n.text)}</textarea></label>
+<div class="g2"><label class="f">${ms?'Datum':'Beginn'}<input type="date" id="iS" value="${iso(st)}"></label>
+${ms?'':`<label class="f">Dauer (z. B. 3 W, 10 T, 2 M)<input id="iD" type="text" value="${esc(durField(n.dur))}" placeholder="ohne Dauer"></label>`}</div>
+<p class="hint">Datum und Dauer beziehen sich auf die Zeitachse (Beginn ${fmtD(D(B.axis.start))}). Mit eingeblendeter Zeitachse wird eine Notiz mit Dauer zum Balken; eine Änderung des Datums verschiebt die Notiz.</p>`,
+  [{label:'Abbrechen'},{label:'Übernehmen',pri:true,fn:()=>{ act(()=>{ n.text=$('#iT').value.replace(/\s+$/,'');
+    const s=$('#iS').value; if(s&&s!==iso(st)){ if(ms){ n.x=d2x(s)+B.axis.ppd/2-n.w/2; } else n.x=d2x(s); }
+    if(!ms){ const d=parseDur($('#iD').value); if(d) n.dur=d; else delete n.dur; } }); }}]);
+}
+function durDialog(ns){
+  dialog('Dauer für '+ns.length+' Notizen',`<label class="f">Dauer (z. B. 3 W, 10 T, 2 M) – leer = ohne Dauer<input id="iD" type="text"></label>`,
+    [{label:'Abbrechen'},{label:'Übernehmen',pri:true,fn:()=>{ const d=parseDur($('#iD').value); act(()=>ns.forEach(n=>{ if(n.shape==='ms') return; if(d) n.dur=d; else delete n.dur; })); }}]);
+}
+/* Zeitachse einrichten */
+function axisDialog(turnOn){
+  const scales=[[3,'sehr grob (Woche = 21 px)'],[6,'grob (Woche = 42 px)'],[12,'mittel (Woche = 84 px)'],[24,'fein (Woche = 168 px)'],[40,'sehr fein (Woche = 280 px)']];
+  dialog('Zeitachse',`<p class="hint">Die waagerechte Lage einer Notiz ergibt ihr Datum. Notizen mit Dauer werden zu Balken, Meilensteine stehen an ihrem Tag.</p>
+<div class="g2"><label class="f">Beginn (linke Kante bei x = 0)<input type="date" id="aS" value="${B.axis.start}"></label>
+<label class="f">Maßstab<select id="aP">${scales.map(([v,l])=>`<option value="${v}" ${v===B.axis.ppd?'selected':''}>${l}</option>`).join('')}</select></label></div>
+<p class="hint">Tipp: Erst grob sortieren, dann Zeitachse einblenden, Maßstab wählen und die Notizen an ihre Termine schieben.</p>`,
+  [{label:'Abbrechen'},{label:turnOn?'Einblenden':'Übernehmen',pri:true,fn:()=>{ const s=$('#aS').value; act(()=>{ if(s) B.axis.start=s; B.axis.ppd=+$('#aP').value; B.showAxis=true; }); }}]);
+}
+
+/* ---------- Abschnitte und Bahnen ---------- */
+/* Änderungen an Höhen/Reihenfolge: Notizen wandern mit ihrer Bahn (bzw. ihrem Abschnitt) mit */
+function relayout(fn){
+  const g0=laneGeo(), home=new Map();
+  for(const n of B.notes){ const c=cy(n); let h=null;
+    for(const s of g0.secs){ for(const g of s.lanes) if(c>=g.y&&c<g.y+g.h){ h={t:'l',id:g.lane.id,off:n.y-g.y,rel:(c-g.y)/g.h}; } if(!h&&c>=s.y-SEC_GAP&&c<s.y+s.h) h={t:'s',id:s.sec.id,off:n.y-s.y}; if(h) break; }
+    home.set(n.id,h||{t:'b',off:n.y-g0.bottom}); }
+  const fh=new Map(B.frames.map(f=>{ const s=g0.secs.find(s=>f.y+f.h/2>=s.y-SEC_GAP&&f.y+f.h/2<s.y+s.h); return [f.id,s?{id:s.sec.id,off:f.y-s.y}:{b:1,off:f.y-g0.bottom}]; }));
+  fn();
+  const g1=laneGeo();
+  for(const n of B.notes){ const h=home.get(n.id);
+    if(h.t==='l'){ const g=g1.byLane.get(h.id); if(g){ n.y=Math.round(g.h!==g0.byLane.get(h.id).h?g.y+h.rel*g.h-n.h/2:g.y+h.off); continue; } }
+    if(h.t==='s'||h.t==='l'){ const s=g1.secs.find(s=>s.sec.id===(h.t==='s'?h.id:(g0.byLane.get(h.id)||{}).sec?.id)); if(s){ if(h.t==='s') n.y=s.y+h.off; continue; } }
+    if(h.t==='b') n.y=g1.bottom+h.off; }
+  for(const f of B.frames){ const h=fh.get(f.id); if(h.b) f.y=g1.bottom+h.off; else{ const s=g1.secs.find(s=>s.sec.id===h.id); if(s) f.y=s.y+h.off; } }
+}
+function lanesDialog(){
+  const draw=()=>B.sections.map((s,si)=>`<div class="lsec" data-si="${si}">
+<div class="lrow"><input type="text" value="${esc(s.title)}" data-k="stitle" aria-label="Abschnitt"><button data-k="sup" ${si?'':'disabled'} title="Abschnitt nach oben">▲</button><button data-k="sdown" ${si<B.sections.length-1?'':'disabled'} title="Abschnitt nach unten">▼</button><button class="danger" data-k="sdel" title="Abschnitt löschen">✕</button></div>
+${s.lanes.map((l,li)=>`<div class="lrow" data-li="${li}" style="padding-left:14px"><span class="sw" style="background:${colBg(l.color)}"></span><input type="text" value="${esc(l.title)}" data-k="ltitle" aria-label="Bahn"><select data-k="lcol" aria-label="Farbe">${COLORS.map(c=>`<option value="${c.k}" ${c.k===l.color?'selected':''}>${c.n}</option>`).join('')}</select><select data-k="lh" aria-label="Höhe" style="width:80px">${[120,180,240,320,420,560].concat(l.h).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).map(v=>`<option value="${v}" ${v===l.h?'selected':''}>${v} px</option>`).join('')}</select><button data-k="lup" ${li?'':'disabled'} title="Nach oben">▲</button><button data-k="ldown" ${li<s.lanes.length-1?'':'disabled'} title="Nach unten">▼</button><button class="danger" data-k="ldel" title="Bahn löschen">✕</button></div>`).join('')}
+<div class="lrow" style="padding-left:14px"><button data-k="ladd">＋ Bahn</button></div></div>`).join('')+`<button data-k="sadd">＋ Abschnitt</button>
+<p class="hint">Bahnen (Swimlanes) stehen für Owner oder Themen, Abschnitte klammern mehrere Bahnen ein. Notizen bleiben beim Umordnen in ihrer Bahn. Ein Klick auf einen Bahn- oder Abschnittskopf im Board öffnet ein kurzes Menü.</p>`;
+  const b=dialog('Abschnitte und Bahnen',draw(),[{label:'Fertig',pri:true}]);
+  const before=snap(); dlg.onclosed=()=>{ if(push(before)) render(); };
+  const re=()=>{ b.innerHTML=draw(); render(); };
+  b.onchange=e=>{ const t=e.target, sx=t.closest('[data-si]'), s=sx&&B.sections[+sx.dataset.si], lx=t.closest('[data-li]'), l=lx&&s.lanes[+lx.dataset.li];
+    if(t.dataset.k==='stitle') s.title=t.value; if(t.dataset.k==='ltitle') l.title=t.value; if(t.dataset.k==='lcol') l.color=t.value;
+    if(t.dataset.k==='lh') relayout(()=>l.h=+t.value); re(); };
+  b.onclick=e=>{ const t=e.target.closest('[data-k]'); if(!t||t.tagName!=='BUTTON') return; const k=t.dataset.k, sx=t.closest('[data-si]'), si=sx?+sx.dataset.si:-1, s=B.sections[si], lx=t.closest('[data-li]'), li=lx?+lx.dataset.li:-1;
+    const mv=(a,i,j)=>{ const x=a[i]; a.splice(i,1); a.splice(j,0,x); };
+    if(k==='sadd') relayout(()=>B.sections.push({id:uid(),title:'Abschnitt '+(B.sections.length+1),lanes:[{id:uid(),title:'Bahn 1',color:'hellgelb',h:240}]}));
+    if(k==='sup') relayout(()=>mv(B.sections,si,si-1)); if(k==='sdown') relayout(()=>mv(B.sections,si,si+1));
+    if(k==='sdel'){ if(!confirm(`Abschnitt „${s.title}“ löschen? Die Notizen bleiben auf der Fläche.`)) return; relayout(()=>B.sections.splice(si,1)); }
+    if(k==='ladd') relayout(()=>s.lanes.push({id:uid(),title:'Neue Bahn',color:COLORS[(s.lanes.length*3+2)%COLORS.length].k,h:240}));
+    if(k==='lup') relayout(()=>mv(s.lanes,li,li-1)); if(k==='ldown') relayout(()=>mv(s.lanes,li,li+1));
+    if(k==='ldel'){ if(!confirm(`Bahn „${s.lanes[li].title}“ löschen? Die Notizen bleiben auf der Fläche.`)) return; relayout(()=>s.lanes.splice(li,1)); }
+    re(); };
+}
+function laneMenu(id,e){ const g=laneGeo().byLane.get(id); if(!g) return; const l=g.lane;
+  popMenu(e.clientX,e.clientY,[{label:'Umbenennen …',fn:()=>askText('Bahn umbenennen',l.title).then(v=>{ if(v) act(()=>l.title=v); })},
+    {label:'Notizen dieser Bahn auswählen',fn:()=>{ SEL.clear(); B.notes.forEach(n=>{ if(cy(n)>=g.y&&cy(n)<g.y+g.h) SEL.add(n.id); }); render(); }},
+    {label:'Notizen in Bahnfarbe einfärben',fn:()=>act(()=>B.notes.forEach(n=>{ if(n.shape!=='ms'&&cy(n)>=g.y&&cy(n)<g.y+g.h) n.color=l.color; }))},
+    '-',{label:'Abschnitte und Bahnen …',fn:lanesDialog}]); }
+function secMenu(id,e){ const s=B.sections.find(s=>s.id===id); if(!s) return;
+  popMenu(e.clientX,e.clientY,[{label:'Umbenennen …',fn:()=>askText('Abschnitt umbenennen',s.title).then(v=>{ if(v) act(()=>s.title=v); })},
+    {label:'Bahn hinzufügen',fn:()=>act(()=>relayout(()=>s.lanes.push({id:uid(),title:'Neue Bahn',color:'hellgrau',h:240})))},
+    '-',{label:'Abschnitte und Bahnen …',fn:lanesDialog}]); }
+
+/* ---------- Abhängigkeiten aus dem Text (Option, keine Regel) ---------- */
+const normT=s=>String(s||'').toLowerCase().replace(/^\s*\d+\s*[-–.:)]\s*/,'').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/([a-z])(\d)/g,'$1 $2').replace(/(\d)([a-z]{3,})/g,'$1 $2').replace(/[^a-z0-9&]+/g,' ').replace(/\s+/g,' ').trim();
+function depsDialog(){
+  const draw=key=>{ const kre=new RegExp('^\\s*'+key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i'), re=new RegExp('(?:^|\\n)\\s*'+key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*(.+)','gi'), out=[];
+    for(const n of B.notes){ let m; re.lastIndex=0; while((m=re.exec(n.text))){ const t=normT(m[1]); if(t.length<3) continue;
+      const words=t.split(' ').filter(w=>w.length>1);
+      const cands=B.notes.filter(o=>o!==n).map(o=>{ const ot=' '+normT(o.text.split('\n').filter(z=>!kre.test(z)).join(' '))+' '; const hit=words.filter(w=>ot.includes(w.length>=4?w:' '+w+' ')).length; return {o,score:hit/words.length}; }).filter(c=>c.score>=.6).sort((a,b)=>b.score-a.score||Math.abs(a.o.x-n.x)-Math.abs(b.o.x-n.x));
+      const best=cands.filter(c=>c.score===(cands[0]&&cands[0].score)&&c.o.x<n.x+n.w);
+      out.push({n,t:m[1].trim(),cands:cands.slice(0,6),pick:best.length?best.sort((a,b)=>b.o.x-a.o.x)[0].o:null}); } }
+    return out; };
+  let key='ERF', list=draw(key);
+  const html=()=>`<div class="g2"><label class="f">Kennwort für Voraussetzungen in der Notiz<input id="dK" value="${esc(key)}"></label><span></span></div>
+<p class="hint">Sucht in den Notizen Zeilen wie „${esc(key)} – Unterbau 1a“ und schlägt dazu passende Notizen als Vorgänger vor. Nur die angehakten Pfeile werden angelegt.</p>
+${list.length?list.map((d,i)=>`<div class="dep"><input type="checkbox" data-d="${i}" ${d.pick&&!B.links.some(l=>l.from===d.pick.id&&l.to===d.n.id)?'checked':''} ${d.cands.length?'':'disabled'}>
+<div style="flex:1"><b>${esc(d.n.text.split('\n')[0])}</b> <small>braucht „${esc(d.t)}“</small><br>
+${d.cands.length?`<select data-ds="${i}">${d.cands.map(c=>`<option value="${c.o.id}" ${d.pick===c.o?'selected':''}>${esc(c.o.text.replace(/\n/g,' · ').slice(0,90))}</option>`).join('')}</select>`:'<small>keine passende Notiz gefunden</small>'}</div></div>`).join(''):'<p class="hint">Keine solchen Zeilen gefunden.</p>'}`;
+  const b=dialog('Abhängigkeiten aus dem Text',html(),[{label:'Abbrechen'},{label:'Pfeile anlegen',pri:true,fn:()=>{
+    const add=[]; b.querySelectorAll('[data-d]:checked').forEach(c=>{ const i=+c.dataset.d, sel=b.querySelector(`[data-ds="${i}"]`); if(sel) add.push([sel.value,list[i].n.id]); });
+    act(()=>add.forEach(([f,t])=>{ if(f!==t&&!B.links.some(l=>l.from===f&&l.to===t)) B.links.push({id:uid(),from:f,to:t}); })); toast(`${add.length} Pfeil${add.length===1?'':'e'} angelegt.`,'Rückgängig',undo); }}]);
+  b.oninput=e=>{ if(e.target.id==='dK'){ key=e.target.value.trim()||'ERF'; list=draw(key); const p=e.target.selectionStart; b.innerHTML=html(); const k=$('#dK'); k.focus(); k.setSelectionRange(p,p); } };
+}
+
+/* ---------- Übergabe an den Terminplan ----------
+   Legt ein neues Terminplan-Projekt an (gleicher Browser-Speicher): Abschnitte → Abschnitte, Bahnen → Unterabschnitte,
+   Notizen → Balken (Beginn = Lage auf der Zeitachse, Länge = Dauer), Rauten → Meilensteine, Pfeile → Verknüpfungen.
+   Farbe der Bahn → Kategorie im Rahmenplan und Owner im Wochenplan. */
+function tpDialog(){
+  const nNotes=B.notes.filter(n=>n.shape!=='ms').length, nDur=B.notes.filter(n=>n.shape!=='ms'&&n.dur).length, nMs=B.notes.length-nNotes;
+  dialog('An den Terminplan übergeben',`<p class="hint">Es entsteht ein <b>neues</b> Projekt im Terminplan dieses Browsers – mit Rahmenterminplan. Das Prozess-Board bleibt unverändert.</p>
+<label class="f">Name des Terminplan-Projekts<input id="tN" value="${esc(B.title)}"></label>
+<p class="hint">${nNotes} Notizen (davon ${nDur} mit Dauer), ${nMs} Meilensteine, ${B.links.length} Abhängigkeiten. Termine ergeben sich aus der Zeitachse (Beginn ${fmtD(D(B.axis.start))}${B.showAxis?'':' – Zeitachse ist ausgeblendet, bitte Lage prüfen'}).</p>
+<label class="f">Notizen ohne Dauer<select id="tO"><option value="7">als Balken von 1 Woche</option><option value="14">als Balken von 2 Wochen</option><option value="ms">als Meilenstein</option><option value="skip">nicht übernehmen</option></select></label>
+<label class="chk"><input type="checkbox" id="tF" checked> Zeilen mit „ERF …“ nicht in die Bezeichnung übernehmen</label>
+<label class="chk"><input type="checkbox" id="tW"> Termine auch in den 4+8-Wochenplan übernehmen</label>
+<label class="chk"><input type="checkbox" id="tE" checked> Notizen außerhalb der Bahnen übernehmen (Abschnitt „Weitere“)</label>`,
+  [{label:'Abbrechen'},{label:'Übergeben',pri:true,fn:()=>{ const r=toTerminplan({name:$('#tN').value.trim()||B.title,noDur:$('#tO').value,week:$('#tW').checked,extra:$('#tE').checked,noErf:$('#tF').checked});
+    if(!r) return false; setTimeout(()=>dialog('Übergeben',`<p>Im Terminplan wurde das Projekt <b>„${esc(r.title)}“</b> angelegt: ${r.n} Termine, ${r.l} Abhängigkeiten.</p>`,
+      [{label:'Schließen'},{label:'Im Terminplan öffnen',pri:true,fn:()=>{ location.href='../terminplan/index.html?desktop#projekt='+r.id; }}]),50); }}]);
+}
+function toTerminplan(o){
+  flush();
+  const tuid=()=>Math.random().toString(36).slice(2,10), geo=laneGeo(), wSecs=[], items=[], owners=[], cats=[];
+  const ownerFor=new Map(), catFor=new Map(), secFor=new Map();   // Bahn-ID → Owner/Kategorie/Abschnitt
+  let order=1;
+  const sub=(parent,title,color)=>{ const s={id:tuid(),title,order:wSecs.filter(x=>x.parentId===parent.id).length+1,rows:1,parentId:parent.id}; if(color) s.color=color; wSecs.push(s); return s; };
+  for(const s of geo.secs){
+    const top={id:tuid(),title:s.sec.title||'Abschnitt',order:order++,rows:1}; wSecs.push(top); secFor.set(s.sec.id,top);
+    for(const g of s.lanes){ const l=g.lane, ls=sub(top,l.title||'Bahn',l.color); secFor.set(l.id,ls);
+      let ow=owners.find(x=>x.name===l.title); if(!ow&&l.title){ ow={id:tuid(),name:l.title,color:l.color}; owners.push(ow); } if(ow) ownerFor.set(l.id,ow.id);
+      let c=cats.find(x=>x.name===l.title); if(!c&&l.title){ c={id:tuid(),name:l.title,color:l.color}; cats.push(c); } if(c) catFor.set(l.id,c.id); }
+  }
+  let extraSec=null; const msSec=new Map();
+  const where=n=>{ const c=cy(n), g=laneAt(c,geo); if(g) return {sec:secFor.get(g.lane.id),lane:g.lane.id};
+    // außerhalb einer Bahn: Abschnitt darunter (Meilensteine stehen meist über den Bahnen) bzw. nächster Abschnitt
+    let s=geo.secs.find(s=>c<s.y+s.h)||geo.secs[geo.secs.length-1];
+    if(s&&n.shape==='ms'){ if(!msSec.has(s.sec.id)) msSec.set(s.sec.id,sub(secFor.get(s.sec.id),'Meilensteine')); return {sec:msSec.get(s.sec.id)}; }
+    if(!o.extra) return null;
+    if(!extraSec){ extraSec={id:tuid(),title:'Weitere',order:order++,rows:1}; wSecs.push(extraSec); }
+    return {sec:extraSec}; };
+  const idMap=new Map();
+  for(const n of B.notes.slice().sort((a,b)=>a.x-b.x)){
+    const w=where(n); if(!w) continue;
+    const label=n.text.split('\n').filter(z=>!(o.noErf&&/^\s*ERF\b/i.test(z))).map(z=>z.trim()).filter(Boolean).join(' · ')||n.text.trim().split('\n')[0]||'(ohne Text)';
+    const it={id:tuid(),label,rt:true};
+    if(n.shape==='ms'||(!n.dur&&o.noDur==='ms')){ it.type='milestone'; it.date=iso(x2d(n.shape==='ms'?n.x+n.w/2:n.x)); }
+    else{ if(!n.dur&&o.noDur==='skip') continue; const d=n.dur||+o.noDur, s=x2d(n.x); it.type='bar'; it.start=iso(s); it.end=iso(addDays(s,d-1)); }
+    if(w.lane&&ownerFor.has(w.lane)) it.ownerId=ownerFor.get(w.lane); if(w.lane&&catFor.has(w.lane)) it.cat=catFor.get(w.lane);
+    it._sec=w.sec; if(!o.week) it.wk=false; items.push(it); idMap.set(n.id,it.id);
+  }
+  if(!items.length){ toast('Keine Notizen zum Übergeben gefunden.'); return null; }
+  // Abschnitte mit Unterabschnitten tragen selbst keine Zeilen
+  for(const s of wSecs) if(wSecs.some(x=>x.parentId===s.id)) s.rows=0;
+  // Rahmenplan: Abschnitte spiegeln (wie im Terminplan selbst)
+  const fmap=new Map(wSecs.map(s=>[s.id,tuid()]));
+  const fSecs=wSecs.map(s=>{ const f={id:fmap.get(s.id),src:s.id,title:s.title,order:s.order,rows:s.rows}; if(s.parentId) f.parentId=fmap.get(s.parentId); if(s.color) f.color=s.color; return f; });
+  for(const it of items){ it.fSec=fmap.get(it._sec.id); if(o.week) it.sectionId=it._sec.id; }
+  // Zeilen belegen, ohne Überlappung (Meilensteine und kurze Balken halten Platz für ihre Beschriftung frei)
+  const span=(it,fr)=>{ const a=D(it.type==='milestone'?it.date:it.start), b=D(it.type==='milestone'?it.date:it.end), lab=it.label.length*(fr?2.2:0.4);
+    return [addDays(a,it.type==='milestone'?-4:0), addDays(b,Math.max(it.type==='milestone'?lab+4:0,fr?lab-(b-a)/DAY:0))]; };
+  const place=(secId,sk,rk,fr,list)=>{ const rows=[]; for(const it of list.sort((p,q)=>span(p,fr)[0]-span(q,fr)[0])){ const sp=span(it,fr); let r=rows.findIndex(end=>end<sp[0]); if(r<0){ r=rows.length; rows.push(0); } rows[r]=sp[1]; it[rk]=r; } return rows.length; };
+  for(const s of wSecs){ const list=items.filter(i=>i._sec===s); if(!list.length) continue;
+    const fs=fSecs.find(f=>f.src===s.id); fs.rows=Math.max(fs.rows,place(fs.id,'fSec','fRow',true,list));
+    if(o.week) s.rows=Math.max(s.rows,place(s.id,'sectionId','row',false,list)); }
+  items.forEach(i=>delete i._sec);
+  // Zeitraum des Rahmenplans
+  const ds=items.flatMap(i=>i.type==='milestone'?[i.date]:[i.start,i.end]).sort(), a=D(ds[0]), b=D(ds[ds.length-1]);
+  const months=Math.min(24,Math.max(6,(b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth()+1));
+  const links=B.links.filter(l=>idMap.has(l.from)&&idMap.has(l.to)).map(l=>({from:idMap.get(l.from),to:idMap.get(l.to)}));
+  const proj={id:tuid(),title:o.name,owners,links,items,bl:store.get('tp:bl',[]),sections:wSecs,
+    frame:{on:true,start:ds[0].slice(0,7),months,cats,sections:fSecs},src:{app:'Prozessboard',id:B.id,at:new Date().toISOString()}};
+  const ps=store.get('tp:projects',[]); if(ps.some(p=>p.title===proj.title)) proj.title+=' (aus Prozess-Board)';
+  proj.modified=Date.now(); if(!store.set('tp:p:'+proj.id,proj)){ toast('Speichern im Terminplan fehlgeschlagen (Speicher voll?).'); return null; }
+  ps.push({id:proj.id,title:proj.title,modified:proj.modified}); store.set('tp:projects',ps);
+  return {id:proj.id,title:proj.title,n:items.length,l:links.length};
+}
+
+/* ---------- Boards, Dateien ---------- */
+function openBoard(id){
+  if(B) flush(); endEdit();
+  const ps=store.get('pz:projects',[]); let b=id&&store.get(PK(id),null);
+  if(!b){ const last=store.get('pz:last',null); b=last&&store.get(PK(last),null); }
+  if(!b&&ps[0]) b=store.get(PK(ps[0].id),null);
+  const fresh=!b; if(!b) b=blank();
+  B=norm(b); UNDO=[]; REDO=[]; SEL.clear(); SELF=null; SELL=null; BAK=store.get('pz:bak:'+B.id,null); BAKSNOOZE=0;
+  if(B.view){ Object.assign(VIEW,B.view); render(); } else { render(); fit(); }
+  if(fresh) flush(); history.replaceState(null,'','#board='+B.id);
+}
+$('#bProj').onclick=e=>{ const ps=store.get('pz:projects',[]).slice().sort((a,b)=>(a.title||'').localeCompare(b.title||'','de')); const r=e.currentTarget.getBoundingClientRect();
+  popMenu(r.left,r.bottom+4,[...ps.map(p=>({label:p.title,on:p.id===B.id,fn:()=>openBoard(p.id)})),'-',
+    {label:'Neues Board …',fn:()=>askText('Neues Prozess-Board','','Name').then(v=>{ if(!v) return; flush(); const b=blank(v); store.set(PK(b.id),b); openBoard(b.id); flush(); })},
+    {label:'Board umbenennen …',fn:()=>askText('Board umbenennen',B.title,'Name').then(v=>{ if(v) act(()=>B.title=v); })},
+    {label:'Board duplizieren',fn:()=>{ flush(); const b=JSON.parse(snap()); b.id=uid(); b.title+=' (Kopie)'; store.set(PK(b.id),b); openBoard(b.id); flush(); }},
+    {label:'Board löschen …',danger:true,fn:()=>{ if(!confirm(`„${B.title}“ von diesem Gerät löschen? Das lässt sich nicht rückgängig machen – vorher ggf. exportieren.`)) return;
+      store.del(PK(B.id)); store.set('pz:projects',store.get('pz:projects',[]).filter(p=>p.id!==B.id)); store.del('pz:last'); B=null; openBoard(null); }}]); };
+$('#bMore').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect();
+  popMenu(r.right-260,r.bottom+4,[{label:'Sichern / exportieren (.prozess.json)',fn:exportBoard},{label:'Importieren …',fn:()=>$('#fileIn').click()},'-',
+    {label:'Zeitachse einstellen …',fn:()=>axisDialog(!B.showAxis)},{label:'Abhängigkeiten aus dem Text …',fn:depsDialog},{label:'Abschnitte und Bahnen …',fn:lanesDialog},
+    {label:'Alles zeigen (0)',fn:fit},{label:'Drucken / als PDF',fn:()=>print()},'-',
+    {label:'An den Terminplan übergeben …',fn:tpDialog},{label:'Terminplan öffnen',fn:()=>{ location.href='../terminplan/'; }},{label:'Startseite',fn:()=>{ location.href='../'; }}]); };
+const safeName=s=>(s||'Prozess-Board').replace(/[\\/:*?"<>|]+/g,'-').trim();
+async function exportBoard(){
+  flush(); const name=`${safeName(B.title)} ${iso(todayUTC())}.prozess.json`, text=JSON.stringify(Object.assign({app:'Prozessboard',version:1,exported:new Date().toISOString()},B),null,1);
+  let ok=false, file=null; try{ file=new File([text],name,{type:'application/json'}); }catch(e){}
+  if(matchMedia('(pointer:coarse)').matches&&file&&navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); ok=true; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  if(!ok){ try{ const a=document.createElement('a'), u=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.href=u; a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); ok=true; toast(`„${name}“ gespeichert.`); }catch(e){ toast('Speichern nicht möglich.'); } }
+  if(ok) bakDone();
+}
+$('#fileIn').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return; let d; try{ d=JSON.parse(await f.text()); }catch(err){ toast('Die Datei ist keine gültige Prozess-Board-Datei.'); return; }
+  if(!d||!(Array.isArray(d.notes)||Array.isArray(d.sections))){ toast('Die Datei ist keine gültige Prozess-Board-Datei.'); return; }
+  delete d.app; delete d.version; delete d.exported; delete d.view;
+  const ps=store.get('pz:projects',[]), same=d.id&&ps.find(p=>p.id===d.id);
+  if(same&&confirm(`„${same.title}“ gibt es hier schon. OK = vorhandenes Board durch die Datei ersetzen, Abbrechen = als neues Board anlegen.`)){ /* ersetzen */ }
+  else{ d.id=uid(); if(ps.some(p=>p.title===d.title)) d.title=(d.title||'Import')+' (Import)'; }
+  const b=norm(d); store.set(PK(b.id),b); flush(); B=null; openBoard(b.id); flush(); toast(`„${b.title}“ geladen.`);
+};
+
+/* ---------- Erinnerung an die Sicherung ---------- */
+let BAK=null, BAKSNOOZE=0;
+const sig=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+'.'+s.length; };
+const ago=t=>{ const m=(Date.now()-new Date(t))/6e4, d=Math.round(m/1440); return m<60?`vor ${Math.max(1,Math.round(m))} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${d} Tag${d===1?'':'en'}`; };
+function bakShow(){ if(!B) return; const cur=sig(snap()), dirty=BAK?BAK.sig!==cur:B.notes.length>0, old=!BAK||Date.now()-new Date(BAK.at)>864e5;
+  $('#bak').hidden=!(dirty&&old&&Date.now()>BAKSNOOZE); $('#bakT').textContent=BAK?`Letzte Sicherung ${ago(BAK.at)}, seitdem geändert.`:'Von diesem Board gibt es noch keine Sicherung.'; }
+function bakDone(){ BAK={at:new Date().toISOString(),sig:sig(snap())}; store.set('pz:bak:'+B.id,BAK); bakShow(); }
+$('#bakGo').onclick=exportBoard; $('#bakNo').onclick=()=>{ BAKSNOOZE=Date.now()+4*36e5; bakShow(); };
+
+const m=location.hash.match(/board=([\w-]+)/);
+openBoard(m?m[1]:null);
+window.__pz={get B(){ return B; },render,toTerminplan,laneGeo};   // für Tests
+if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('../sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
