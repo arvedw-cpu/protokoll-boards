@@ -149,7 +149,7 @@ dialog::backdrop{background:#0005}
 <div id="vp"><div id="world"><svg id="bgs"></svg><div id="lanes"></div><div id="frames"></div><svg id="links"></svg><div id="notes"></div><div id="marq" hidden></div></div></div>
 <div id="ruler" hidden></div>
 <div id="selbar" hidden></div>
-<div id="help">Doppelklick: Notiz · Ziehen auf der Fläche: auswählen · Leertaste/Mittelklick/✋: verschieben · Strg+Mausrad: Zoom</div>
+<div id="help">Doppelklick: Notiz · Ziehen auf der Fläche: auswählen · Mausrad: Zoom · Leertaste/Mittelklick/✋: verschieben · Umschalt+Mausrad: seitwärts</div>
 <div id="pop" class="pop" hidden></div>
 <dialog id="dlg"><div class="dh"><h3 id="dT"></h3><button id="dX">Schließen</button></div><div class="db" id="dB"></div><div class="df" id="dF"></div></dialog>
 <div id="toast" role="status"><span id="tMsg"></span><button id="tBtn" hidden></button></div>
@@ -514,7 +514,9 @@ const snapDay=n=>{ const p=B.axis.ppd; if(n.shape==='ms'){ const c=Math.round((n
 vp.addEventListener('pointerup',endPtr); vp.addEventListener('pointercancel',endPtr);
 vp.addEventListener('contextmenu',e=>e.preventDefault());
 vp.addEventListener('wheel',e=>{ e.preventDefault(); hidePop();
-  if(e.ctrlKey||e.metaKey){ zoomAt(VIEW.z*Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0022)),e.clientX,e.clientY); return; }
+  // Mausrad zoomt (wie in Miro). Umschalt+Mausrad schiebt seitwärts. Touchpad: zwei Finger schieben, Spreizen zoomt (kommt mit ctrlKey).
+  const mouse=!e.deltaX&&(e.deltaMode===1||Math.abs(e.deltaY)>=40);
+  if(e.ctrlKey||e.metaKey||(mouse&&!e.shiftKey)){ const d=e.deltaMode?e.deltaY*33:e.ctrlKey||e.metaKey?e.deltaY:Math.sign(e.deltaY)*Math.min(Math.abs(e.deltaY),120); zoomAt(VIEW.z*Math.exp(-d*(e.ctrlKey||e.metaKey?0.0022:0.0015)),e.clientX,e.clientY); return; }
   const k=e.deltaMode?30:1; VIEW.x-=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*k; if(!(e.shiftKey&&!e.deltaX)) VIEW.y-=e.deltaY*k; applyView(); save(); },{passive:false});
 addEventListener('resize',()=>{ if(B) applyView(); });
 

@@ -34,7 +34,7 @@ Ein freies Whiteboard für Prozessanalysen eines ganzen Projekts, für eine Pers
   - Abschnitte zu Abschnitten und Bahnen zu Unterabschnitten, Owner und Kategorien,
   - Notizen zu Balken und Rauten zu Meilensteinen,
   - Pfeile zu Verknüpfungen.
-- **Bedienung:** Leertaste, mittlere Maustaste oder ✋ verschiebt die Fläche. Strg+Mausrad zoomt, auf dem iPad geht beides mit den Fingern. Strg+Z/Y, Strg+C/V/D und Entf funktionieren wie gewohnt.
+- **Bedienung:** Leertaste, mittlere Maustaste oder ✋ verschiebt die Fläche. Das Mausrad zoomt (Umschalt+Mausrad schiebt seitwärts, am Touchpad schieben zwei Finger), auf dem iPad geht beides mit den Fingern. Strg+Z/Y, Strg+C/V/D und Entf funktionieren wie gewohnt.
 - **Speicher:** Im Browser unter `pz:projects` und `pz:p:<id>`. Sichern und Laden geht über `.prozess.json` (⋯-Menü).
 - **Auto-Sicherung (PC, Chrome/Edge):** Mit „Auto-Sicherung“ oben rechts wählst du einen Speicherordner, z. B. in OneDrive oder iCloud Drive. Das geöffnete Board wird dann alle paar Minuten dorthin gesichert, außerdem beim Wechsel des Boards. Es entstehen `Boardname.prozess.json` und je Tag `Boardname JJJJ-MM-TT.prozess.json`.
 

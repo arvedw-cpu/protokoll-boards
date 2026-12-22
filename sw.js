@@ -1,5 +1,5 @@
 // Offline-Betrieb: App-Dateien zwischenspeichern. Bei Netz immer die neueste Version holen.
-const CACHE='boards-v17';
+const CACHE='boards-v18';
 const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
   'protokoll/index.html','protokoll/mobil.html','protokoll/core.js','terminplan/index.html','terminplan/mobil.html','terminplan/core.js',
   'prozess/index.html'];
