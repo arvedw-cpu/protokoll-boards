@@ -2,8 +2,7 @@
 
 Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansicht.
 
-**Start:** https://arvedw-cpu.github.io/protokoll-mobil/
-(Nach einer Umbenennung des Repositorys in `protokoll-boards` lautet die Adresse https://arvedw-cpu.github.io/protokoll-boards/.)
+**Start:** https://arvedw-cpu.github.io/protokoll-boards/
 
 | App | Desktop | Handy |
 |---|---|---|
