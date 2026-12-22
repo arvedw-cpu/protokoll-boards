@@ -247,7 +247,7 @@ function cardHTML(c){
   return `<article class="card${c.done?' done':''}${mk}" data-cid="${esc(c.id)}">${c.nw?'<span class="mk">neu</span>':c.ed?'<span class="mk">geändert</span>':''}
 ${p.topic?`<b class="tp" style="--h:${hue(p.topic)}">${hlPart(h,p.topic)}</b>`:''}${p.ctx?`<div class="cx">${hlPart(h,p.ctx)}</div>`:''}${p.todo?`<div class="td">${hlPart(h,p.todo)}</div>`:''}${!c.text?'<div class="cx" style="color:var(--mute)">Leere Karte</div>':''}
 <div class="cf">${p.info?'<span class="info">Nur Info</span>':c.owner?`<span class="own"><i style="--h:${hue(c.owner)}">${esc(ini(c.owner))}</i>${esc(c.owner)}</span>`:(p.todo?'<span class="own none">Owner fehlt</span>':'')}
-<span class="due ${st}">${p.info?'':esc(dueLabel(c))}</span><button class="dn" data-a="done" aria-label="${c.done?'Wieder öffnen':'Als erledigt markieren'}">✓</button></div></article>`;
+<span class="due ${st}">${p.info?'':esc(dueLabel(c))}</span>${paraHidden(c)?'<span class="due" title="Absatz im Protokoll ausgeblendet">¶ aus</span>':''}<button class="dn" data-a="done" aria-label="${c.done?'Wieder öffnen':'Als erledigt markieren'}">✓</button></div></article>`;
 }
 function render(){
   if(!W) return; head(); bakShow();
@@ -323,6 +323,7 @@ function editCard(cid,isNew,before){
 <div class="g2" id="eF"><label>Owner<input id="eOwner" list="ppl" value="${esc(c.owner)}" placeholder="aus dem Text"></label><label>Fällig<input type="date" id="eDue" value="${esc(c.due||'')}"></label></div>
 <label>Rubrik<select id="eRub">${rubOptions(r&&r.id)}</select></label>
 <label class="tg"><input type="checkbox" id="eDoneC" ${c.done?'checked':''}> Erledigt</label>
+<label class="tg" id="eNpL" ${c.done?'':'hidden'}><input type="checkbox" id="eNp" ${paraHidden(c)?'checked':''}> Absatz im Protokoll ausblenden, nur Next Step behalten</label>
 ${W.series.length>1?`<div class="row"><select id="eSer" style="flex:1">${serOptions()}</select><button id="eMove">In Eingang verschieben</button></div>`:''}
 <div class="row"><button class="danger" id="eDel">Karte löschen</button></div>`,
   ()=>withB(serById(sid)||B,()=>{ const cc=B.cards[cid]; if(!cc) return; cc.text=cc.text.trim(); if(!cc.text){ removeCard(cid); return; } learnOwner(cc.owner);
@@ -335,7 +336,8 @@ ${W.series.length>1?`<div class="row"><select id="eSer" style="flex:1">${serOpti
   b.querySelector('.hlb').onclick=e=>{ const x=e.target.closest('[data-hl]'); if(x) hlApplyM(T,x.dataset.hl); };
   $('#eOwner').addEventListener('input',e=>{ c.owner=e.target.value.trim(); c.ownerAuto=!c.owner; if(!c.owner) autoFields(c); $('#eAuto').innerHTML=autoInfo(c); });
   $('#eDue').addEventListener('change',e=>{ c.due=e.target.value; c.dueAuto=!e.target.value; if(!c.due){ autoFields(c); e.target.value=c.due||''; } $('#eAuto').innerHTML=autoInfo(c); });
-  $('#eDoneC').onchange=e=>{ c.done=e.target.checked; };
+  $('#eDoneC').onchange=e=>{ c.done=e.target.checked; $('#eNpL').hidden=!c.done; $('#eNp').checked=paraHidden(c); };
+  $('#eNp').onchange=e=>{ c.np=e.target.checked; };
   $('#eRub').onchange=e=>{ Object.values(B.rubrics).forEach(x=>x.cards=x.cards.filter(id=>id!==cid)); B.rubrics[e.target.value].cards.push(cid); SHUT.delete(e.target.value); };
   if($('#eMove')) $('#eMove').onclick=()=>{ const tgt=serById($('#eSer').value), before2=SH.before; SH=null; dlg.close(); c.text=c.text.trim(); if(c.text) tgt.notes.unshift({id:uid('n'),text:c.text,color:NCOL[0],created:new Date().toISOString()}); removeCard(cid); changed(before2); render(); toast(`In den Eingang von „${tgt.title}“ verschoben.`,'Rückgängig',undo); };
   $('#eDel').onclick=()=>{ removeCard(cid); closeSheet(); toast('Karte gelöscht.','Rückgängig',undo); };
@@ -450,6 +452,7 @@ ${TERM<0?`<details class="set"><summary>Kopf, Schluss und Optionen</summary><div
 <label>Einleitung<textarea data-h="intro" rows="3" placeholder="${esc(autoIntro())}">${esc(h.intro||'')}</textarea></label>
 <label>Schluss<textarea data-h="closing" rows="2" placeholder="z. B. Viele Grüße">${esc(h.closing||'')}</textarea></label>
 <label class="tg"><input type="checkbox" data-h="done" ${h.done!==false?'checked':''}> Erledigte Next Steps aufführen</label>
+<label class="tg"><input type="checkbox" data-h="doneHide" ${h.doneHide?'checked':''}> Erledigte Karten: Absatz ausblenden, nur Next Step behalten</label>
 <label class="tg"><input type="checkbox" data-h="refs" ${h.refs!==false?'checked':''}> Absatznummern und Verweise (→ N)</label>
 <label class="tg"><input type="checkbox" data-h="ids" ${h.ids!==false?'checked':''}> Feste Absatz-ID am Absatzende [ID037]</label>
 <label class="tg"><input type="checkbox" data-h="cutDate" ${h.cutDate!==false?'checked':''}> Next Steps: Termin aus der Action weglassen</label>

@@ -305,6 +305,7 @@ function cutOwner(s,owner){
   out=tidy(out+tail); return out?out.charAt(0).toUpperCase()+out.slice(1):s;
 }
 function autoIntro(){ return `hiermit erhalten Sie die Zusammenfassung unseres Termins vom ${fmtY2(B.date)}.`; }
+function paraHidden(c,b=B){ return !!(c&&c.done&&(c.np!=null?c.np:(b&&b.head&&b.head.doneHide))); }
 function protocolHTML(){
   const hd=B.head||{}, sec=t=>`<p style="margin:14pt 0 4pt"><b><u>${t}</u></b></p>`;
   let top=''; const greet=(hd.greeting??DEF_GREET).trim(), intro=(hd.intro||'').trim()||autoIntro();
@@ -314,6 +315,7 @@ function protocolHTML(){
   if(groups.size) top+=`<p style="${PST}">${[...groups].map(([f,ns])=>`<b>Teilnehmer${f?' '+esc(f):''}:</b> ${esc(ns.join(', '))}`).join('<br>')}</p>`;
   top=top.replace(/style="margin:0 0 6pt">(?![\s\S]*style="margin:0 0 6pt">)/,'style="margin:0 0 16pt">');
   const rubs=B.cols.flat().map(id=>B.rubrics[id]).filter(Boolean).map(r=>({r,cs:r.cards.map(id=>B.cards[id]).filter(c=>c&&c.text.trim())})).filter(x=>x.cs.length);
+  const shown=x=>x.cs.filter(c=>!paraHidden(c)), vis=rubs.filter(x=>shown(x).length);
   // Absatznummern wie in der Werkstatt: jeder Absatz (keine Überschriften) zählt hoch, Next Steps zählen danach weiter und verweisen mit „(→ N)“ auf ihren Absatz
   const refs=hd.refs!==false, pno=new Map(), num=n=>refs?`<span style="color:#8a8a8a;font-size:8pt">(${n})</span> `:'';
   // Feste Absatz-ID am Ende jedes Absatzes („[ID037]“) – nur Absätze, nicht die Next Steps
@@ -325,8 +327,8 @@ function protocolHTML(){
     const nl=p.topic&&/^[^:\n]*:[ \t]*\n/.test(plain(c.text).trim()); // Zeilenumbruch direkt nach dem Thema bleibt erhalten
     return `<p style="${PST}">${num(n)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}${pidOf(c)}</p>`; };
   let mid='';
-  const st=rubs.filter(x=>isStatus(x.r)); if(st.length) mid+=sec('Status:')+st.map(x=>x.cs.map(para).join('')).join('');
-  const dc=rubs.filter(x=>!isStatus(x.r)); if(dc.length) mid+=sec('Decisions / Agreed Process')+dc.map(x=>`<p style="margin:10pt 0 3pt"><b>${esc(x.r.name)}</b></p>`+x.cs.map(para).join('')).join('');
+  const st=vis.filter(x=>isStatus(x.r)); if(st.length) mid+=sec('Status:')+st.map(x=>shown(x).map(para).join('')).join('');
+  const dc=vis.filter(x=>!isStatus(x.r)); if(dc.length) mid+=sec('Decisions / Agreed Process')+dc.map(x=>`<p style="margin:10pt 0 3pt"><b>${esc(x.r.name)}</b></p>`+shown(x).map(para).join('')).join('');
   const steps=[]; rubs.forEach(x=>x.cs.forEach(c=>{ const p=parse(c.text); if(p.info||!(p.todo||c.owner||c.due)) return; if(c.done&&hd.done===false) return;
     let a=String(p.todo||p.ctx||p.topic).trim();
     if(hd.cutDate!==false&&c.due) a=cutDate(a,c.due);
