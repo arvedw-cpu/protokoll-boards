@@ -36,7 +36,7 @@ textarea{padding:6px 8px}
 #saved{color:var(--mute);font-size:12px;white-space:nowrap}
 #bAuto{font-size:13px;color:var(--mute)}
 #bAuto.warn{background:#fff4d6;border-color:#e0a800;color:var(--warn)}
-#bAuto.on{color:var(--ink)}
+#bAuto.ok{color:var(--ink)}
 #top .sp{flex:1}
 #zoomL{min-width:52px;font-variant-numeric:tabular-nums}
 #bak{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:29;display:flex;align-items:center;gap:8px;background:#fff4d6;border:1px solid #e0a800;border-radius:10px;padding:4px 4px 4px 12px;font-size:13px;box-shadow:0 4px 14px #0002}
@@ -833,7 +833,7 @@ async function abRun(force){
 }
 function abShow(){
   const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes()), act=abOK()&&AB.on&&AB.dir, b=$('#bAuto');
-  b.classList.toggle('warn',!!act&&(AB.state==='need'||AB.state==='err')); b.classList.toggle('on',!!act&&AB.state==='ok');
+  b.classList.toggle('warn',!!act&&(AB.state==='need'||AB.state==='err')); b.classList.toggle('ok',!!act&&AB.state==='ok');
   b.textContent=!act?'Auto-Sicherung aus':AB.state==='need'?'Auto-Sicherung fortsetzen':AB.state==='err'?'Auto-Sicherung fehlgeschlagen':AB.at?'Auto-Sicherung '+hm(AB.at):`Auto-Sicherung alle ${AB.min} Min.`;
   b.title=!act?'Automatische Sicherung in einen Ordner einrichten':AB.state==='need'?'Chrome braucht nach dem Neuladen deine Erlaubnis für den Sicherungsordner – klicken':AB.state==='err'?'Fehler: '+AB.err:`Sichert alle ${AB.min} Minuten in den Ordner „${AB.dir.name}“`;
   if(dlg.open&&$('#abDir')) abFill();
