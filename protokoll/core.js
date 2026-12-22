@@ -305,6 +305,8 @@ function cutOwner(s,owner){
   out=tidy(out+tail); return out?out.charAt(0).toUpperCase()+out.slice(1):s;
 }
 function autoIntro(){ return `hiermit erhalten Sie die Zusammenfassung unseres Termins vom ${fmtY2(B.date)}.`; }
+const NUM_MODES=[['id','Feste ID vorn: [37] … (→ 37)'],['nr','Fortlaufend: (1), (2) …'],['nrid','Fortlaufend + ID hinten [ID037]']];
+function numMode(hd){ return NUM_MODES.some(m=>m[0]===(hd&&hd.num))?hd.num:'id'; }
 function paraHidden(c,b=B){ return !!(c&&c.done&&(c.np!=null?c.np:(b&&b.head&&b.head.doneHide))); }
 function protocolHTML(){
   const hd=B.head||{}, sec=t=>`<p style="margin:14pt 0 4pt"><b><u>${t}</u></b></p>`;
@@ -317,15 +319,16 @@ function protocolHTML(){
   const rubs=B.cols.flat().map(id=>B.rubrics[id]).filter(Boolean).map(r=>({r,cs:r.cards.map(id=>B.cards[id]).filter(c=>c&&c.text.trim())})).filter(x=>x.cs.length);
   const shown=x=>x.cs.filter(c=>!paraHidden(c)), vis=rubs.filter(x=>shown(x).length);
   // Absatznummern wie in der Werkstatt: jeder Absatz (keine Überschriften) zählt hoch, Next Steps zählen danach weiter und verweisen mit „(→ N)“ auf ihren Absatz
-  const refs=hd.refs!==false, pno=new Map(), num=n=>refs?`<span style="color:#8a8a8a;font-size:8pt">(${n})</span> `:'';
+  const nm=numMode(hd), refs=nm!=='id', lead=nm==='id', pno=new Map(), num=n=>refs?`<span style="color:#8a8a8a;font-size:8pt">(${n})</span> `:'';
   // Feste Absatz-ID am Ende jedes Absatzes („[ID037]“) – nur Absätze, nicht die Next Steps
-  ensureIds(B); const ids=hd.ids!==false, pidOf=c=>ids&&c.pid?` <span style="color:#8a8a8a;font-size:8pt">${pidTxt(B,c)}</span>`:'';
+  ensureIds(B); const ids=nm==='nrid', pidOf=c=>ids&&c.pid?` <span style="color:#8a8a8a;font-size:8pt">${pidTxt(B,c)}</span>`:'';
   // Eine Karte = ein Absatz. Zeilenumbrüche aus der Karte (Enter) bleiben als Umbruch im Absatz erhalten, eine Leerzeile als Leerzeile.
   const brk=s=>esc(s).replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/\n/g,'<br>');
+  const pre=c=>lead&&c.pid?`<span style="color:#8a8a8a;font-size:8pt">[${c.pid}]</span> `:'';
   const para=c=>{ const p=parse(c.text), n=pno.size+1; pno.set(c.id,n);
     let body=splitTopic(plain(c.text)).body; if(p.info){ body=body.replace(INFO_RE,'').replace(/[\s;,:–—-]+$/,'').trim(); if(body&&!/[.!?]$/.test(body)) body+='.'; }
     const nl=p.topic&&/^[^:\n]*:[ \t]*\n/.test(plain(c.text).trim()); // Zeilenumbruch direkt nach dem Thema bleibt erhalten
-    return `<p style="${PST}">${num(n)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}${pidOf(c)}</p>`; };
+    return `<p style="${PST}">${num(n)}${pre(c)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}${pidOf(c)}</p>`; };
   let mid='';
   const st=vis.filter(x=>isStatus(x.r)); if(st.length) mid+=sec('Status:')+st.map(x=>shown(x).map(para).join('')).join('');
   const dc=vis.filter(x=>!isStatus(x.r)); if(dc.length) mid+=sec('Decisions / Agreed Process')+dc.map(x=>`<p style="margin:10pt 0 3pt"><b>${esc(x.r.name)}</b></p>`+shown(x).map(para).join('')).join('');
@@ -336,7 +339,7 @@ function protocolHTML(){
     steps.push({c,action:a.replace(/(\d\.)?[.;,]*$/,(m,d)=>d||'')}); }));
   steps.sort((a,b)=>(a.c.done-b.c.done)||(a.c.due||'9999').localeCompare(b.c.due||'9999'));
   let ns=''; if(steps.length) ns=sec('Next Steps')+`<p style="margin:0 0 4pt"><b>Action/ Owner/ Deadline</b></p><ul style="margin:0 0 6pt">`+steps.map((s,k)=>{ const dl=s.c.done?'erledigt':esc(fmtY2(s.c.due)), r=pno.get(s.c.id);
-    return `<li>${num(pno.size+k+1)}${esc(s.action)}/ ${esc(ownerLabel(s.c.owner))}/ ${dl}${refs&&r?`${dl?' ':''}<span style="color:#8a8a8a">(→ ${r})</span>`:''}</li>`; }).join('')+'</ul>';
+    return `<li>${num(pno.size+k+1)}${esc(s.action)}/ ${esc(ownerLabel(s.c.owner))}/ ${dl}${r&&(refs||s.c.pid)?`${dl?' ':''}<span style="color:#8a8a8a">(→ ${refs?r:s.c.pid})</span>`:''}</li>`; }).join('')+'</ul>';
   const cl=(hd.closing||'').trim(), end=cl?`<p style="margin:14pt 0 0">${esc(cl).replace(/\n/g,'<br>')}</p>`:'';
   return `<div style="font-family:Arial,sans-serif;font-size:10pt">${top}${mid}${ns}${end}</div>`;
 }

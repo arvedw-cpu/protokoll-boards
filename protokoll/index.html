@@ -202,7 +202,7 @@ dialog::backdrop{background:#0008}
 .exp{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px}
 .hfs{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .hfs label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute)}
-.hfs input,.hfs textarea{color:var(--ink);font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bar);resize:vertical}
+.hfs input,.hfs textarea,.hfs select{color:var(--ink);font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bar);resize:vertical}
 .hfs label.chk{flex-direction:row;margin:2px 0}
 .terms{display:flex;flex-direction:column;gap:4px}
 .terms button{justify-content:flex-start;background:none;border-color:transparent}
@@ -311,8 +311,7 @@ dialog::backdrop{background:#0008}
         <label>Schluss<textarea id="hClose" rows="2" placeholder="z. B. Viele Grüße"></textarea></label>
         <label class="chk"><input type="checkbox" id="hDone"> Erledigte Next Steps aufführen</label>
         <label class="chk" title="Gilt für alle erledigten Karten. Je Karte lässt es sich mit dem ¶-Knopf an der Karte abweichend einstellen."><input type="checkbox" id="hDoneHide"> Erledigte Karten: Absatz ausblenden, nur Next Step behalten</label>
-        <label class="chk"><input type="checkbox" id="hRefs"> Absatznummern und Verweise (→ N)</label>
-        <label class="chk" title="Jede Karte behält ihre ID, auch wenn sie geändert oder verschoben wird. Gelöschte IDs werden nicht neu vergeben."><input type="checkbox" id="hIds"> Feste Absatz-ID am Absatzende [ID037]</label>
+        <label title="Jede Karte behält ihre ID, auch wenn sie geändert oder verschoben wird. Gelöschte IDs werden nicht neu vergeben.">Nummerierung<select id="hNum"></select></label>
         <label class="chk"><input type="checkbox" id="hCutDate"> Next Steps: Termin aus der Action weglassen</label>
         <label class="chk"><input type="checkbox" id="hCutOwner"> Next Steps: Owner aus der Action weglassen (Satz wird umgestellt)</label>
         <p class="hint" style="margin:0">Rubrik „Status“ → Abschnitt „Status“. Alle anderen Rubriken → „Decisions / Agreed Process“. Owner mit Firma aus „Teilnehmer“.</p>
@@ -1067,6 +1066,9 @@ function cutOwner(s,owner){
 }
 function autoIntro(){ return `hiermit erhalten Sie die Zusammenfassung unseres Termins vom ${fmtY2(B.date)}.`; }
 // Erledigte Karte: Absatz im Protokoll ausblenden, nur der erledigte Next Step bleibt. Je Karte (c.np) oder als Vorgabe für alle (head.doneHide).
+// Nummerierung im Protokoll: 'nr' = fortlaufende Absatznummern inkl. Next Steps · 'nrid' = dazu feste ID am Absatzende [ID037] · 'id' (Vorgabe) = nur feste ID am Absatzanfang [37], Next Steps ohne Nummer mit Verweis (→ 37)
+const NUM_MODES=[['id','Feste ID vorn: [37] … (→ 37)'],['nr','Fortlaufend: (1), (2) …'],['nrid','Fortlaufend + ID hinten [ID037]']];
+function numMode(hd){ return NUM_MODES.some(m=>m[0]===(hd&&hd.num))?hd.num:'id'; }
 function paraHidden(c,b=B){ return !!(c&&c.done&&(c.np!=null?c.np:(b&&b.head&&b.head.doneHide))); }
 function protocolHTML(){
   const hd=B.head||{}, sec=t=>`<p style="margin:14pt 0 4pt"><b><u>${t}</u></b></p>`;
@@ -1079,15 +1081,16 @@ function protocolHTML(){
   const rubs=B.cols.flat().map(id=>B.rubrics[id]).filter(Boolean).map(r=>({r,cs:r.cards.map(id=>B.cards[id]).filter(c=>c&&c.text.trim())})).filter(x=>x.cs.length);
   const shown=x=>x.cs.filter(c=>!paraHidden(c)), vis=rubs.filter(x=>shown(x).length);
   // Absatznummern wie in der Werkstatt: jeder Absatz (keine Überschriften) zählt hoch, Next Steps zählen danach weiter und verweisen mit „(→ N)“ auf ihren Absatz
-  const refs=hd.refs!==false, pno=new Map(), num=n=>refs?`<span style="color:#8a8a8a;font-size:8pt">(${n})</span> `:'';
+  const nm=numMode(hd), refs=nm!=='id', lead=nm==='id', pno=new Map(), num=n=>refs?`<span style="color:#8a8a8a;font-size:8pt">(${n})</span> `:'';
   // Feste Absatz-ID am Ende jedes Absatzes („[ID037]“) – nur Absätze, nicht die Next Steps
-  ensureIds(B); const ids=hd.ids!==false, pidOf=c=>ids&&c.pid?` <span style="color:#8a8a8a;font-size:8pt">${pidTxt(B,c)}</span>`:'';
+  ensureIds(B); const ids=nm==='nrid', pidOf=c=>ids&&c.pid?` <span style="color:#8a8a8a;font-size:8pt">${pidTxt(B,c)}</span>`:'';
   // Eine Karte = ein Absatz. Zeilenumbrüche aus der Karte (Enter) bleiben als Umbruch im Absatz erhalten, eine Leerzeile als Leerzeile.
   const brk=s=>esc(s).replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/\n/g,'<br>');
+  const pre=c=>lead&&c.pid?`<span style="color:#8a8a8a;font-size:8pt">[${c.pid}]</span> `:'';
   const para=c=>{ const p=parse(c.text), n=pno.size+1; pno.set(c.id,n);
     let body=splitTopic(plain(c.text)).body; if(p.info){ body=body.replace(INFO_RE,'').replace(/[\s;,:–—-]+$/,'').trim(); if(body&&!/[.!?]$/.test(body)) body+='.'; }
     const nl=p.topic&&/^[^:\n]*:[ \t]*\n/.test(plain(c.text).trim()); // Zeilenumbruch direkt nach dem Thema bleibt erhalten
-    return `<p style="${PST}">${num(n)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}${pidOf(c)}</p>`; };
+    return `<p style="${PST}">${num(n)}${pre(c)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}${pidOf(c)}</p>`; };
   let mid='';
   const st=vis.filter(x=>isStatus(x.r)); if(st.length) mid+=sec('Status:')+st.map(x=>shown(x).map(para).join('')).join('');
   const dc=vis.filter(x=>!isStatus(x.r)); if(dc.length) mid+=sec('Decisions / Agreed Process')+dc.map(x=>`<p style="margin:10pt 0 3pt"><b>${esc(x.r.name)}</b></p>`+shown(x).map(para).join('')).join('');
@@ -1098,7 +1101,7 @@ function protocolHTML(){
     steps.push({c,action:a.replace(/(\d\.)?[.;,]*$/,(m,d)=>d||'')}); }));
   steps.sort((a,b)=>(a.c.done-b.c.done)||(a.c.due||'9999').localeCompare(b.c.due||'9999'));
   let ns=''; if(steps.length) ns=sec('Next Steps')+`<p style="margin:0 0 4pt"><b>Action/ Owner/ Deadline</b></p><ul style="margin:0 0 6pt">`+steps.map((s,k)=>{ const dl=s.c.done?'erledigt':esc(fmtY2(s.c.due)), r=pno.get(s.c.id);
-    return `<li>${num(pno.size+k+1)}${esc(s.action)}/ ${esc(ownerLabel(s.c.owner))}/ ${dl}${refs&&r?`${dl?' ':''}<span style="color:#8a8a8a">(→ ${r})</span>`:''}</li>`; }).join('')+'</ul>';
+    return `<li>${num(pno.size+k+1)}${esc(s.action)}/ ${esc(ownerLabel(s.c.owner))}/ ${dl}${r&&(refs||s.c.pid)?`${dl?' ':''}<span style="color:#8a8a8a">(→ ${refs?r:s.c.pid})</span>`:''}</li>`; }).join('')+'</ul>';
   const cl=(hd.closing||'').trim(), end=cl?`<p style="margin:14pt 0 0">${esc(cl).replace(/\n/g,'<br>')}</p>`:'';
   return `<div style="font-family:Arial,sans-serif;font-size:10pt">${top}${mid}${ns}${end}</div>`;
 }
@@ -1109,7 +1112,7 @@ function openExport(){
   $('#xTitle').textContent='Protokoll · '+(s.title||'');
   const terms=[{label:`Aktueller Termin · ${fmtD(s.date,1)}`,i:-1},...s.history.map((x,i)=>({label:`${fmtD(x.date,1)}`,i}))];
   $('#terms').innerHTML='<div class="hint">Termine</div>'+terms.map(t=>`<button data-ti="${t.i}" class="${t.i===-1?'on':''}">${esc(t.label)}</button>`).join('');
-  $('#hGreet').value=s.head.greeting??DEF_GREET; $('#hIntro').value=s.head.intro||''; $('#hIntro').placeholder=withB(s,autoIntro); $('#hClose').value=s.head.closing||''; $('#hDone').checked=s.head.done!==false; $('#hDoneHide').checked=!!s.head.doneHide; $('#hRefs').checked=s.head.refs!==false; $('#hIds').checked=s.head.ids!==false; $('#hCutDate').checked=s.head.cutDate!==false; $('#hCutOwner').checked=s.head.cutOwner!==false;
+  $('#hGreet').value=s.head.greeting??DEF_GREET; $('#hIntro').value=s.head.intro||''; $('#hIntro').placeholder=withB(s,autoIntro); $('#hClose').value=s.head.closing||''; $('#hDone').checked=s.head.done!==false; $('#hDoneHide').checked=!!s.head.doneHide; $('#hNum').innerHTML=NUM_MODES.map(([k,l])=>`<option value="${k}">${l}</option>`).join(''); $('#hNum').value=numMode(s.head); $('#hCutDate').checked=s.head.cutDate!==false; $('#hCutOwner').checked=s.head.cutOwner!==false;
   renderPaper(); $('#dlgExport').showModal();
 }
 function renderPaper(){ const s=EXP.s; $('#paper').innerHTML=EXP.i<0?withB(s,protocolHTML):s.history[EXP.i].html; $('#hfs').hidden=EXP.i>=0; renderSubj(); }
@@ -1124,7 +1127,7 @@ $('#eSubjCopy').addEventListener('click',async()=>{ if(!EXP) return; const t=($(
   try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ const i=$('#eSubj'); if(!i.value) i.value=t; i.select(); try{ ok=document.execCommand('copy'); }catch(_){} }
   toast(ok?'Betreff kopiert.':'Kopieren blockiert. Betreff markieren und mit Strg+C kopieren.'); });
 $('#terms').addEventListener('click',e=>{ const b=e.target.closest('[data-ti]'); if(!b) return; EXP.i=+b.dataset.ti; document.querySelectorAll('#terms button').forEach(x=>x.classList.toggle('on',x===b)); renderPaper(); });
-['input','change'].forEach(ev=>$('#hfs').addEventListener(ev,()=>{ if(!EXP) return; const h=EXP.s.head; h.greeting=$('#hGreet').value; h.intro=$('#hIntro').value; h.closing=$('#hClose').value; h.done=$('#hDone').checked; h.doneHide=$('#hDoneHide').checked; h.refs=$('#hRefs').checked; h.ids=$('#hIds').checked; h.cutDate=$('#hCutDate').checked; h.cutOwner=$('#hCutOwner').checked; save(); renderPaper(); }));
+['input','change'].forEach(ev=>$('#hfs').addEventListener(ev,()=>{ if(!EXP) return; const h=EXP.s.head; h.greeting=$('#hGreet').value; h.intro=$('#hIntro').value; h.closing=$('#hClose').value; h.done=$('#hDone').checked; h.doneHide=$('#hDoneHide').checked; h.num=$('#hNum').value; h.cutDate=$('#hCutDate').checked; h.cutOwner=$('#hCutOwner').checked; save(); renderPaper(); }));
 const curHTML=()=>EXP.i>=0?EXP.s.history[EXP.i].html:withB(EXP.s,protocolHTML);
 const fileBase=()=>(($('#eSubj').value.trim())||subjOf()).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim(); // Dateiname = Betreff, wie in der Werkstatt
 const WORDCSS='body{font-family:Arial,sans-serif;font-size:10pt}';

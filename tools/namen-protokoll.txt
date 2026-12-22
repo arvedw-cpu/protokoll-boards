@@ -103,3 +103,5 @@ tdItems
 tdGroups
 tdHTML
 paraHidden
+NUM_MODES
+numMode

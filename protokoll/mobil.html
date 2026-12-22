@@ -453,8 +453,7 @@ ${TERM<0?`<details class="set"><summary>Kopf, Schluss und Optionen</summary><div
 <label>Schluss<textarea data-h="closing" rows="2" placeholder="z. B. Viele Grüße">${esc(h.closing||'')}</textarea></label>
 <label class="tg"><input type="checkbox" data-h="done" ${h.done!==false?'checked':''}> Erledigte Next Steps aufführen</label>
 <label class="tg"><input type="checkbox" data-h="doneHide" ${h.doneHide?'checked':''}> Erledigte Karten: Absatz ausblenden, nur Next Step behalten</label>
-<label class="tg"><input type="checkbox" data-h="refs" ${h.refs!==false?'checked':''}> Absatznummern und Verweise (→ N)</label>
-<label class="tg"><input type="checkbox" data-h="ids" ${h.ids!==false?'checked':''}> Feste Absatz-ID am Absatzende [ID037]</label>
+<label>Nummerierung<select data-h="num">${NUM_MODES.map(([k,l])=>`<option value="${k}" ${numMode(h)===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
 <label class="tg"><input type="checkbox" data-h="cutDate" ${h.cutDate!==false?'checked':''}> Next Steps: Termin aus der Action weglassen</label>
 <label class="tg"><input type="checkbox" data-h="cutOwner" ${h.cutOwner!==false?'checked':''}> Next Steps: Owner aus der Action weglassen</label></div></details>`:'<p class="hint">Abgelegtes Protokoll eines früheren Termins (nur lesen).</p>'}
 <div class="paper" id="paper">${curHTML()}</div>`;
