@@ -52,19 +52,19 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
   .sw{width:20px;height:20px;border-radius:3px;border:1px solid #9aa3ad;display:inline-block;cursor:pointer;flex:none}
   .sw.sel{outline:2px solid #1f2933;outline-offset:1px}
   .sw.off{cursor:default;opacity:.5}
-  #palPop{width:auto}
+  #palPop{width:auto;z-index:25}   /* liegt immer über dem Menü, aus dem es geöffnet wurde */
   #palPop .pal{display:grid;grid-template-columns:repeat(8,24px);gap:6px}
   #palPop .sw{width:24px;height:24px}
-  #ownPop{width:400px}
-  #ownPop .ol{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
-  #ownPop .ol .r{display:flex;align-items:center;gap:8px}
-  #ownPop .ol input{flex:1}
-  #ownPop .grip{cursor:grab;color:#9aa3ad;font-size:15px;user-select:none;padding:0 2px}
-  #ownPop .r{border-top:2px solid transparent;border-bottom:2px solid transparent}
-  #ownPop .r.dropA{border-top-color:#1565C0}
-  #ownPop .r.dropB{border-bottom-color:#1565C0}
-  #ownPop .r.drag{opacity:.4}
-  #ownPop .cnt{font-size:11px;color:var(--muted);width:56px;text-align:right}
+  #ownPop,#catPop{width:400px}
+  :is(#ownPop,#catPop) .ol{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+  :is(#ownPop,#catPop) .ol .r{display:flex;align-items:center;gap:8px}
+  :is(#ownPop,#catPop) .ol input{flex:1}
+  :is(#ownPop,#catPop) .grip{cursor:grab;color:#9aa3ad;font-size:15px;user-select:none;padding:0 2px}
+  :is(#ownPop,#catPop) .r{border-top:2px solid transparent;border-bottom:2px solid transparent}
+  :is(#ownPop,#catPop) .r.dropA{border-top-color:#1565C0}
+  :is(#ownPop,#catPop) .r.dropB{border-bottom-color:#1565C0}
+  :is(#ownPop,#catPop) .r.drag{opacity:.4}
+  :is(#ownPop,#catPop) .cnt{font-size:11px;color:var(--muted);width:56px;text-align:right}
   #secMenu{padding:4px 0;min-width:210px}
   #secMenu div{padding:6px 14px;cursor:pointer}
   #secMenu div:hover{background:#f2f4f7}
@@ -125,7 +125,26 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
   .pbb{display:flex;gap:6px;margin-top:6px}
   .pbghost{position:fixed;z-index:30;pointer-events:none;background:#1f2933;color:#fff;font-size:12px;padding:4px 8px;border-radius:4px;max-width:340px}
   #printHead{display:none}
+  /* Rahmenterminplan */
+  #rplan{margin-top:22px}
+  #rplan[hidden]{display:none}
+  .rctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0 8px;font-size:13px;position:sticky;left:0}
+  .rctl b{font-size:14px}
+  .rctl label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+  .rctl .rp{display:none}
+  #rbody{position:relative}
+  .item.locked{cursor:ns-resize}
+  #outPop label{display:flex;gap:6px;align-items:center;margin:4px 0}
+  .lgr{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:12px}
+  .lgr span{display:inline-flex;align-items:center;gap:5px}
+  .lgr i{display:inline-block;width:14px;height:10px;border:1px solid #9aa3ad;border-radius:2px}
   @media print{
+    .rctl .rs{display:none !important}
+    .rctl .rp{display:flex}
+    #rplan{break-inside:avoid-page;margin-top:14px}
+    body.pOnlyW #rplan{display:none !important}
+    body.pOnlyR #wplan,body.pOnlyR #printHead .lgw{display:none !important}
+    #rhead svg,#rbody svg{width:100%;height:auto}
     @page{size:A3 landscape;margin:10mm}
     html,body{height:auto}
     body{display:block}
@@ -153,6 +172,7 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
   <button class="btn" id="btnHeute">Heute</button>
   <button class="btn" id="btnBL">Feiertage ▾</button>
   <button class="btn" id="btnFer">☐ Schulferien</button>
+  <button class="btn" id="btnRahmen" title="Rahmenterminplan unter dem Wochenplan ein-/ausblenden">☐ Rahmenterminplan</button>
   <select id="selWd" title="Arbeitstage je Woche (gilt für dieses Projekt)"><option value="6">6-Tage-Woche (Mo–Sa)</option><option value="5">5-Tage-Woche (Mo–Fr)</option></select>
   <span class="sep"></span>
   <button class="btn warn" id="btnOff" hidden title="Vorgänge außerhalb des sichtbaren Zeitraums">Außerhalb ▾</button>
@@ -172,8 +192,15 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
 <div id="printHead"></div>
 <div id="main">
   <div id="scroller">
-    <div id="head"></div>
-    <div id="body"></div>
+    <div id="wplan">
+      <div id="head"></div>
+      <div id="body"></div>
+    </div>
+    <div id="rplan" hidden>
+      <div class="rctl" id="rctl"></div>
+      <div id="rhead"></div>
+      <div id="rbody"></div>
+    </div>
   </div>
   <aside id="pbPanel" hidden></aside>
 </div>
@@ -189,6 +216,8 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
 <div class="pop" id="linkPop"></div>
 <div class="pop" id="projPop"></div>
 <div class="pop" id="offPop"></div>
+<div class="pop" id="catPop"></div>
+<div class="pop" id="outPop"></div>
 <div class="pop" id="abPop">
   <div style="font-weight:600;margin-bottom:6px">Automatische Sicherung</div>
   <p class="abh">Der Terminplan legt in regelmäßigen Abständen eine Sicherung des Projekts in diesem Fenster in einen Ordner deiner Wahl, z. B. in iCloud Drive. Gesichert wird nur, wenn sich seit der letzten Sicherung etwas geändert hat.</p>
@@ -205,9 +234,247 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
 <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
 <input type="file" id="pbIn" accept=".json,application/json" style="display:none">
 
-<script src="core.js"></script>
 <script>
 'use strict';
+/* ================= Speicher ================= */
+/* Browser-Speicher; falls gesperrt/voll: nur im Speicher dieses Fensters (dann Warnung) */
+const memStore = new Map();
+const store = {
+  ok: true,
+  get(k,def){ try{ const v=localStorage.getItem(k); return v==null?def:JSON.parse(v); }
+    catch(e){ return memStore.has(k)?JSON.parse(memStore.get(k)):def; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }
+    catch(e){ memStore.set(k,JSON.stringify(v)); store.ok=false; return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} memStore.delete(k); }
+};
+
+/* ================= Datum ================= */
+const DAY = 864e5;
+const D = s => { const [y,m,d] = s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
+const iso = dt => dt.toISOString().slice(0,10);
+const addDays = (dt,n) => new Date(dt.getTime()+n*DAY);
+const dow = dt => (dt.getUTCDay()+6)%7;            // Mo=0 … So=6
+const monday = dt => addDays(dt,-dow(dt));
+const pad = n => String(n).padStart(2,'0');
+const fmt = dt => pad(dt.getUTCDate())+'.'+pad(dt.getUTCMonth()+1)+'.';
+const fmtY = dt => fmt(dt)+dt.getUTCFullYear();
+const fmtYY = dt => fmt(dt)+String(dt.getUTCFullYear()).slice(2);          // 25.01.27
+/* Zeitraum für die Skala: 07.–12.12.26 · 30.11.–05.12.26 · 28.12.26–02.01.27 */
+function rangeYY(a,b){
+  if(a.getUTCFullYear()!==b.getUTCFullYear()) return fmtYY(a)+'–'+fmtYY(b);
+  if(a.getUTCMonth()!==b.getUTCMonth()) return fmt(a)+'–'+fmtYY(b);
+  return pad(a.getUTCDate())+'.–'+fmtYY(b);
+}
+function isoWeek(dt){
+  const thu = addDays(dt,3-dow(dt)), y = thu.getUTCFullYear();
+  return 1 + Math.floor((thu - monday(new Date(Date.UTC(y,0,4))))/(7*DAY));
+}
+const todayUTC = () => { const n=new Date(); return new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())); };
+const DAYN = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+/* Arbeitstage Mo–Sa als fortlaufender Index (Sonntag zählt wie Samstag) */
+const EPOCH = D('2000-01-03');
+let WD = 6;   // Arbeitstage je Woche: 6 = Mo–Sa, 5 = Mo–Fr (je Projekt)
+const wdIndex = d => Math.floor((monday(d)-EPOCH)/(7*DAY))*WD + Math.min(dow(d),WD-1);
+const wdFrom = i => { const w=Math.floor(i/WD); return addDays(EPOCH, w*7 + (i-w*WD)); };
+const addWd = (d,n) => wdFrom(wdIndex(d)+n);
+const wdBetween = (a,b) => wdIndex(b)-wdIndex(a);
+
+/* ================= Feiertage ================= */
+const STATES = {BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',
+  HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',
+  SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'};
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),
+    g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,
+    m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+  return new Date(Date.UTC(y,mo-1,da));
+}
+function holidaysOfYear(y){
+  const E=easter(y), fx=md=>D(y+'-'+md);
+  let bb=new Date(Date.UTC(y,10,22)); while(dow(bb)!==2) bb=addDays(bb,-1);   // Mittwoch vor dem 23.11.
+  return [
+    [fx('01-01'),'Neujahr',null],
+    [fx('01-06'),'Heilige Drei Könige',['BW','BY','ST']],
+    [fx('03-08'),'Internationaler Frauentag',['BE','MV']],
+    [addDays(E,-2),'Karfreitag',null],
+    [addDays(E,1),'Ostermontag',null],
+    [fx('05-01'),'Tag der Arbeit',null],
+    [addDays(E,39),'Christi Himmelfahrt',null],
+    [addDays(E,50),'Pfingstmontag',null],
+    [addDays(E,60),'Fronleichnam',['BW','BY','HE','NW','RP','SL']],
+    [fx('08-15'),'Mariä Himmelfahrt',['SL']],
+    [fx('09-20'),'Weltkindertag',['TH']],
+    [fx('10-03'),'Tag der Deutschen Einheit',null],
+    [fx('10-31'),'Reformationstag',['BB','HB','HH','MV','NI','SN','ST','SH','TH']],
+    [fx('11-01'),'Allerheiligen',['BW','BY','NW','RP','SL']],
+    [bb,'Buß- und Bettag',['SN']],
+    [fx('12-25'),'1. Weihnachtstag',null],
+    [fx('12-26'),'2. Weihnachtstag',null],
+  ];
+}
+let selStates = store.get('tp:bl',[]);
+function buildHolidays(from,to){
+  const map=new Map();
+  for(let y=from.getUTCFullYear(); y<=to.getUTCFullYear(); y++){
+    for(const [dt,name,st] of holidaysOfYear(y)){
+      if(st===null){ map.set(iso(dt),{name,full:true,info:'bundesweit'}); continue; }
+      const hit=st.filter(s=>selStates.includes(s));
+      if(!hit.length) continue;
+      map.set(iso(dt),{name,full:hit.length===selStates.length,info:hit.join(', ')});
+    }
+  }
+  return map;
+}
+
+/* ================= Schulferien (OpenHolidays API, je Jahr 30 Tage im Browser zwischengespeichert) ================= */
+const FER={cache:{},loading:new Set(),failed:new Set(),err:null};
+const FER_COL={full:'#ebedf0',part:'#f1f2f5'};   // dezentes Hellgrau, etwas heller als Feiertage (--hol #e3e6eb)
+function ferienYear(y){
+  if(FER.cache[y]) return FER.cache[y];
+  const c=store.get('tp:ferien:'+y,null);
+  if(c && Date.now()-c.t<30*DAY){ FER.cache[y]=c.list; return c.list; }
+  if(!FER.loading.has(y) && !FER.failed.has(y)){
+    FER.loading.add(y);
+    fetch(`https://openholidaysapi.org/SchoolHolidays?countryIsoCode=DE&validFrom=${y}-01-01&validTo=${y}-12-31&languageIsoCode=DE`,{headers:{accept:'application/json'}})
+      .then(r=>{ if(!r.ok) throw new Error('Server antwortet mit '+r.status); return r.json(); })
+      .then(j=>{
+        const list=j.map(e=>({s:e.startDate,e:e.endDate,
+          n:((e.name||[]).find(x=>x.language==='DE')||(e.name||[])[0]||{}).text||'Ferien',
+          st:e.nationwide?Object.keys(STATES):(e.subdivisions||[]).map(s=>s.shortName||String(s.code).split('-')[1])}));
+        store.set('tp:ferien:'+y,{t:Date.now(),list}); FER.cache[y]=list; FER.err=null;
+      })
+      .catch(err=>{ FER.failed.add(y); FER.err=err.message||String(err); if(c) FER.cache[y]=c.list; })
+      .finally(()=>{ FER.loading.delete(y); if(data) render(); });
+  }
+  return c?c.list:null;      // veraltete Daten weiter nutzen, bis neue da sind
+}
+/* Ergebnis je Tag: {full, info} – full = Ferien in allen gewählten Ländern */
+function buildFerien(from,to){
+  const map=new Map();
+  if(!data.ferien || !selStates.length) return map;
+  for(let y=from.getUTCFullYear(); y<=to.getUTCFullYear(); y++){
+    for(const f of ferienYear(y)||[]){
+      const hit=f.st.filter(s=>selStates.includes(s)); if(!hit.length) continue;
+      let d=D(f.s)<from?from:D(f.s); const end=D(f.e)<to?D(f.e):to;
+      for(; d<=end; d=addDays(d,1)){
+        const k=iso(d), m=map.get(k)||{states:new Set(),names:[]};
+        hit.forEach(s=>m.states.add(s)); m.names.push(f.n+' ('+hit.join(', ')+')');
+        map.set(k,m);
+      }
+    }
+  }
+  for(const m of map.values()){ m.full=m.states.size===selStates.length; m.info=[...new Set(m.names)].join(', '); }
+  return map;
+}
+
+/* ================= Farben ================= */
+/* Reihenfolge = Anordnung in der Farbauswahl (8 je Zeile): Warmtöne · Blau-/Grüntöne · Graustufen */
+const PALETTE = {
+  hellgelb:['Hellgelb','#FFF38A'], dunkelgelb:['Dunkelgelb','#D9A400'], orange:['Orange','#F57C00'],
+  rot:['Rot','#D32F2F'], rosa:['Rosa','#F8BBD0'], violett:['Violett','#7B1FA2'], flieder:['Flieder','#C9A7EB'], braun:['Braun','#7B4A2A'],
+  eisblau:['Eisblau','#D3E6F8'], hellblau:['Hellblau','#90CAF9'], mittelblau:['Mittelblau','#3A78C9'], dunkelblau:['Dunkelblau','#1A3A8F'],
+  tuerkis:['Türkis','#00B3A4'], hellgruen:['Hellgrün','#A5D66F'], dunkelgruen:['Dunkelgrün','#1B5E20'], weiss:['Weiß','#FFFFFF'],
+  hellgrau:['Hellgrau','#D9DCE0'], grau:['Grau','#9E9E9E'], dunkelgrau:['Dunkelgrau','#5E646C'], schwarz:['Schwarz','#1E1E1E'],
+};
+const PALE = new Set(['hellgelb','weiss','eisblau','hellgrau']);           // brauchen eine feine Kante
+const BORDERS = {rot:['Rot','#D32F2F'], blau:['Blau','#1565C0'], gruen:['Grün','#2E7D32'], schwarz:['Schwarz','#111111']};
+/* Status bestimmt die Schriftfarbe. Ohne Status = bestätigt (schwarz, auf dunklen Balken weiß). */
+const STATUS = {
+  bestaetigt:['Termin von Owner bestätigt',null,'schwarz/weiß'],
+  erledigt:['Erledigt','#1565C0','blau'],
+  klaerung:['Klärung / Anpassung erforderlich','#D32F2F','rot'],
+};
+const statusOf = it => STATUS[it.status] ? it.status : 'bestaetigt';
+const statusColor = it => STATUS[statusOf(it)][1];
+function relLum(h){ return hexRgb(h).map(c=>{ c/=255; return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4); }).reduce((s,c,i)=>s+c*[0.2126,0.7152,0.0722][i],0); }
+function contrast(a,b){ const x=relLum(a), y=relLum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+const SEC_DEFAULT = '#9aa3ad';   // Abschnitte ohne gewählte Farbe: hellgraues Band
+
+/* ================= Daten ================= */
+const uid = () => Math.random().toString(36).slice(2,9);
+function sampleData(){
+  const m=monday(todayUTC()), r=(w,d)=>iso(addDays(m,w*7+d));
+  return {
+    title:'Musterprojekt Neubau',
+    owners:[
+      {id:'o1',name:'Architekt',color:'dunkelblau'},
+      {id:'o2',name:'Tragwerksplanung',color:'orange'},
+      {id:'o3',name:'Rohbauer',color:'braun'},
+      {id:'o4',name:'TGA-Planung',color:'tuerkis'},
+      {id:'o5',name:'Bauherr',color:'dunkelgruen'},
+    ],
+    sections:[
+      {id:'s1',title:'Planung',order:1,rows:0},
+      {id:'s1a',parentId:'s1',title:'Genehmigung',order:1,rows:2},
+      {id:'s1b',parentId:'s1',title:'Ausführungsplanung',order:2,rows:3},
+      {id:'s2',title:'Rohbau',color:'orange',order:2,rows:0},
+      {id:'s2a',parentId:'s2',title:'Bauteil A',order:1,rows:3},
+      {id:'s2b',parentId:'s2',title:'Bauteil B',order:2,rows:3},
+      {id:'s3',title:'Ausbau',order:3,rows:2},
+    ],
+    items:[
+      {id:'i1',sectionId:'s1a',row:0,type:'bar',start:r(-1,1),end:r(0,2),label:'Bauantrag Nachträge einreichen',ownerId:'o1',status:'erledigt'},
+      {id:'i2',sectionId:'s1a',row:0,type:'milestone',date:r(2,3),label:'Baugenehmigung erwartet',ownerId:'o5'},
+      {id:'i3',sectionId:'s1a',row:1,type:'bar',start:r(-3,0),end:r(1,2),label:'Prüfstatik',ownerId:'o2',status:'klaerung'},
+      {id:'i4',sectionId:'s1a',row:1,type:'bar',start:r(1,4),end:r(1,5),label:'Abstimmung Brandschutzkonzept mit Prüfer',border:'rot'},
+      {id:'i5',sectionId:'s1b',row:0,type:'bar',start:r(0,0),end:r(3,5),label:'Werkplanung TGA',ownerId:'o4'},
+      {id:'i6',sectionId:'s1b',row:1,type:'bar',start:r(2,0),end:r(7,5),label:'Detailplanung Fassade',ownerId:'o1',status:'erledigt'},
+      {id:'i7',sectionId:'s1b',row:2,type:'milestone',date:r(4,2),label:'Freigabe Ausführungspläne',ownerId:'o5'},
+      {id:'i8',sectionId:'s2a',row:0,type:'bar',start:r(1,0),end:r(1,2),label:'Baustelleneinrichtung',ownerId:'o3'},
+      {id:'i9',sectionId:'s2a',row:0,type:'bar',start:r(1,3),end:r(2,1),label:'Aushub',ownerId:'o3'},
+      {id:'i10',sectionId:'s2a',row:1,type:'bar',start:r(2,2),end:r(3,1),label:'Bodenplatte',ownerId:'o3',border:'schwarz',status:'klaerung'},
+      {id:'i11',sectionId:'s2a',row:1,type:'bar',start:r(3,3),end:r(3,3),label:'Probe'},
+      {id:'i12',sectionId:'s2a',row:2,type:'bar',start:r(4,0),end:r(7,2),label:'Wände und Stützen EG',ownerId:'o3'},
+      {id:'i13',sectionId:'s2b',row:0,type:'bar',start:r(5,0),end:r(6,3),label:'Aushub Bauteil B',ownerId:'o3'},
+      {id:'i14',sectionId:'s2b',row:1,type:'bar',start:r(6,3),end:r(9,0),label:'Fundamente und Grundleitungen',ownerId:'o3'},
+      {id:'i15',sectionId:'s2b',row:0,type:'bar',start:r(8,1),end:r(8,1),label:'Kran',border:'blau'},
+      {id:'i16',sectionId:'s2b',row:2,type:'milestone',date:r(10,4),label:'Rohbauabnahme Bauteil A',ownerId:'o5'},
+      {id:'i17',sectionId:'s3',row:0,type:'bar',start:r(3,0),end:r(6,5),label:'Ausschreibung Trockenbau',ownerId:'o1'},
+      {id:'i18',sectionId:'s3',row:0,type:'milestone',date:r(7,3),label:'Vergabe Trockenbau',ownerId:'o5'},
+      {id:'i19',sectionId:'s3',row:1,type:'bar',start:r(9,0),end:r(14,5),label:'Trockenbau EG–2.OG'},
+    ],
+    links:[ {from:'i8',to:'i9'},{from:'i9',to:'i10'},{from:'i10',to:'i12'} ],  // werden in Schritt 3 gezeichnet
+  };
+}
+function normalize(d){
+  d.owners=d.owners||[]; d.links=d.links||[]; d.items=d.items||[]; d.sections=d.sections||[];
+  for(const i of d.items){   // frühere Schriftfarbe → Status
+    if(i.textColor==='rot') i.status='klaerung'; else if(i.textColor==='blau') i.status='erledigt';
+    delete i.textColor;
+  }
+  for(const s of d.sections){
+    const mx=Math.max(-1,...d.items.filter(i=>i.sectionId===s.id&&i.wk!==false).map(i=>i.row|0));
+    s.rows=Math.max(s.rows|0, mx+1);
+  }
+  if(d.frame){
+    const f=d.frame; f.sections=f.sections||[]; f.cats=f.cats||[]; f.months=Math.min(24,Math.max(6,f.months|0||12));
+    if(!/^\d{4}-\d{2}$/.test(f.start||'')){ const t=todayUTC(); f.start=t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1); }
+    for(const s of f.sections){
+      const mx=Math.max(-1,...d.items.filter(i=>i.rt&&i.fSec===s.id).map(i=>i.fRow|0));
+      s.rows=Math.max(s.rows|0, mx+1);
+    }
+  }
+  return d;
+}
+/* ================= Projekte =================
+   Index: tp:projects [{id,title,modified}] · Daten: tp:p:<id> · je Fenster ein Projekt über #projekt=<id> */
+const PKEY = id => 'tp:p:'+id;
+let projects = [], curId = null, data = null;
+const collapsed = new Set();
+function projFromHash(){ const m=location.hash.match(/projekt=([\w-]+)/); return m?m[1]:null; }
+function emptyProject(title){
+  return {id:uid(),title,owners:[],links:[],items:[],bl:selStates.slice(),
+    sections:[{id:uid(),title:'Abschnitt 1',order:1,rows:2}]};
+}
+function storeProject(d){
+  d.modified=Date.now();
+  const ok=store.set(PKEY(d.id),d);
+  projects=store.get('tp:projects',[]);
+  const e=projects.find(p=>p.id===d.id);
+  if(e){ e.title=d.title; e.modified=d.modified; } else projects.push({id:d.id,title:d.title,modified:d.modified});
+  store.set('tp:projects',projects);
+  return ok;
+}
 function openProject(id){
   projects=store.get('tp:projects',null);
   if(!projects){   // erster Start: bisherigen Stand (Schritt 1–3) übernehmen
@@ -228,8 +495,61 @@ function openProject(id){
   store.set('tp:last',id);
   if(projFromHash()!==id) history.replaceState(null,'','#projekt='+id);
 }
+function saveCollapsed(){ store.set('tp:collapsed:'+curId,[...collapsed]); }
 function projectUrl(id){ return location.href.split('#')[0]+'#projekt='+id; }
 function openInWindow(id){ const w=window.open(projectUrl(id),'_blank'); if(!w){ location.hash='projekt='+id; } }
+const byId = id => data.items.find(i=>i.id===id);
+const secById = id => data.sections.find(s=>s.id===id) || (data.frame ? data.frame.sections.find(s=>s.id===id) : undefined);
+const ownerById = id => data.owners.find(o=>o.id===id);
+function fillOf(it){ const o=it.ownerId&&ownerById(it.ownerId); return o?o.color:'hellgelb'; }
+
+/* ================= Zwei Ansichten: 4+8-Wochenplan (w) und Rahmenterminplan (r) =================
+   Beide nutzen dieselben Zeichen- und Ziehfunktionen. V ist die gerade bearbeitete Ansicht; sie bringt
+   ihre Achse (axis), ihr Layout (L), ihre Abschnitte und die Felder für Abschnitt/Zeile am Vorgang mit.
+   Vorgang: rt = Rahmentermin, wk:false = nur im Rahmenplan, fSec/fRow = Platz im Rahmenplan, cat = Kategorie, lock = gesperrt.
+   data.frame = {on, start:'JJJJ-MM', months, sections[], cats[{id,name,color}]} */
+const VW={key:'w',sk:'sectionId',rk:'row',host:'body',secs:()=>data.sections,setSecs:a=>{ data.sections=a; }};
+const VR={key:'r',sk:'fSec',rk:'fRow',host:'rbody',secs:()=>data.frame?data.frame.sections:[],setSecs:a=>{ data.frame.sections=a; }};
+let V=VW;
+function useView(v){ V=v; if(v.axis) axis=v.axis; L=v.L||null; bodyEl=document.getElementById(v.host); }
+function withView(v,fn){ const p=V; useView(v); try{ return fn(); } finally{ useView(p); } }
+const frameOn=()=>!!(data&&data.frame&&data.frame.on);
+const inView=(it,v=V)=>v.key==='w' ? it.wk!==false : !!(it.rt&&frameOn());
+const R_NONE='#B4C0CE';   // Rahmenplan ohne Kategorie: neutrales Graublau
+const catById=id=>data.frame&&data.frame.cats.find(c=>c.id===id);
+function frameFill(it){ const c=it.cat&&catById(it.cat); return c?{fk:c.color,fill:PALETTE[c.color][1]}:{fk:'_none',fill:R_NONE}; }
+const dispLabel=it=>(it.lock?'🔒 ':'')+(it.label||'');
+const R_CATS=[['Planung','hellblau'],['Genehmigung','flieder'],['Ausschreibung / Vergabe','dunkelgelb'],['Bauausführung','orange'],['Abnahme / Übergabe','dunkelgruen']];
+function initFrame(){
+  const t=todayUTC(), map=new Map();
+  data.sections.forEach(s=>map.set(s.id,uid()));
+  const hasKids=id=>data.sections.some(x=>x.parentId===id);
+  data.frame={on:true,start:t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1),months:12,
+    cats:R_CATS.map(([name,color])=>({id:uid(),name,color})),
+    sections:data.sections.map(s=>{ const n={id:map.get(s.id),src:s.id,title:s.title,order:s.order,rows:hasKids(s.id)?0:1}; if(s.parentId) n.parentId=map.get(s.parentId); if(s.color) n.color=s.color; return n; })};
+}
+/* Platz im Rahmenplan für einen Rahmentermin: Abschnitt, der aus seinem Wochenplan-Abschnitt entstanden ist (oder dessen Oberabschnitt) */
+function frameSecFor(it){
+  const fs=data.frame.sections, ws=secById(it.sectionId);
+  let s=ws&&fs.find(f=>f.src===ws.id); if(!s&&ws&&ws.parentId) s=fs.find(f=>f.src===ws.parentId);
+  if(s){ const leaf=fs.filter(f=>f.parentId===s.id).sort((a,b)=>a.order-b.order)[0]; if(!s.rows&&leaf) s=leaf; }
+  return s||fs.find(f=>!fs.some(x=>x.parentId===f.id))||fs[0]||null;
+}
+function weekSecFor(it){
+  const f=secById(it.fSec), ws=data.sections;
+  let s=f&&f.src&&ws.find(x=>x.id===f.src);
+  return s||ws.find(x=>!ws.some(y=>y.parentId===x.id))||ws[0]||null;
+}
+/* In einer Ansicht in die erste freie Zeile des Abschnitts setzen, sonst neue Zeile */
+function placeFirstIn(v,it,sec){
+  withView(v,()=>{
+    it[v.sk]=sec.id;
+    for(it[v.rk]=0; it[v.rk]<sec.rows; it[v.rk]++) if(!data.items.some(o=>o!==it&&inView(o)&&o[v.sk]===sec.id&&o[v.rk]===it[v.rk]&&collides(it,o))) return;
+    sec.rows++;
+  });
+}
+/* Nach Terminänderung: in beiden Ansichten Überlappungen auflösen */
+function placeBoth(it){ for(const v of [VW,VR]) if(v.axis&&inView(it,v)) withView(v,()=>place(it)); }
 
 /* Rückgängig / Wiederholen */
 const undoStack=[], redoStack=[];
@@ -261,9 +581,24 @@ function buildAxis(){
   points.push({x,date:addDays(m0,13*7),end:true});
   return {m0,weeks,total:x,points};
 }
+/* Rahmenplan: Monate, tagesgenau linear, gleiche Breite wie der Wochenplan; Raster zum Ziehen = Montage */
+function buildFrameAxis(total){
+  const f=data.frame, [y,m]=f.start.split('-').map(Number);
+  const m0=new Date(Date.UTC(y,m-1,1)), end=new Date(Date.UTC(y,m-1+f.months,1)), days=Math.round((end-m0)/DAY);
+  const ax={frame:true,m0,end,days,total,points:[],months:[]};
+  const X=d=>(d-m0)/DAY/days*total;
+  for(let i=0;i<f.months;i++){ const a=new Date(Date.UTC(y,m-1+i,1)), b=new Date(Date.UTC(y,m+i,1)); ax.months.push({start:a,x:X(a),w:X(b)-X(a)}); }
+  for(let d=monday(addDays(m0,6)); d<end; d=addDays(d,7)) ax.points.push({x:X(d),date:d});
+  if(!ax.points.length||ax.points[0].x>0) ax.points.unshift({x:0,date:m0});
+  ax.points.push({x:total,date:end,end:true});
+  return ax;
+}
+const rX=(dt,edge)=>((dt-axis.m0)/DAY+(edge||0))/axis.days*axis.total;
+const nearMonday=d=>dow(d)<=3?monday(d):addDays(monday(d),7);
 function weekIdx(dt){ return Math.floor((monday(dt)-axis.m0)/(7*DAY)); }
 /* x-Position eines Tages: edge 0 = Tagesbeginn, 1 = Tagesende. Sonntag zählt als Ende Samstag / Beginn Montag. */
 function xAt(dt,edge){
+  if(axis.frame) return rX(dt,edge);
   let d=dow(dt);
   if(d>=WD){ if(edge===0){dt=addDays(dt,7-d);d=0;} else {dt=addDays(dt,WD-1-d);d=WD-1;} }   // freie Tage: Beginn → Montag, Ende → letzter Arbeitstag
   const k=weekIdx(dt);
@@ -272,12 +607,14 @@ function xAt(dt,edge){
   const W=axis.weeks[k]; return W.x+(d+edge)*W.dw;
 }
 function dayMid(dt){
+  if(axis.frame){ const x=rX(dt,0.5); return (x<0||x>axis.total)?null:x; }
   if(dow(dt)>=WD){ const x=xAt(dt,1); return (x<0||x>axis.total)?null:x; }
   const a=xAt(dt,0); if(a<0||a>axis.total) return null;
   return (a+xAt(dt,1))/2;
 }
 function dateAtX(x){
   x=Math.max(0,Math.min(axis.total-0.01,x));
+  if(axis.frame) return addDays(axis.m0,Math.floor(x/axis.total*axis.days));
   const W=axis.weeks.find(W=>x<W.x+W.w)||axis.weeks[12];
   return addDays(W.start,Math.min(WD-1,Math.floor((x-W.x)/W.dw)));
 }
@@ -285,6 +622,7 @@ const nearestPoint = x => axis.points.reduce((b,p)=>Math.abs(p.x-x)<Math.abs(b.x
 function pointIndexAtOrLeft(x){ let k=0; axis.points.forEach((p,i)=>{ if(!p.end && p.x<=x+0.01) k=i; }); return k; }
 /* In der Vorausschau auf Wochenbeginn (Mo) oder Wochenmitte (Do) einrasten */
 function snapVS(d){
+  if(axis.frame) return d;
   if(weekIdx(d)<5) return d;
   const r=dow(d), m=monday(d);
   return r<=1 ? m : (r<=4 ? addDays(m,3) : addDays(m,7));
@@ -335,6 +673,10 @@ function el(tag,attrs,parent){
 }
 function txt(parent,x,y,s,attrs={}){ const t=el('text',Object.assign({x,y,'font-size':FONT_PX},attrs),parent); t.textContent=s; return t; }
 function tip(parent,s){ el('title',{},parent).textContent=s; }
+function hexRgb(h){ const n=parseInt(h.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+function tint(h,a){ const [r,g,b]=hexRgb(h); const m=c=>Math.round(c+(255-c)*a); return `rgb(${m(r)},${m(g)},${m(b)})`; }
+function textOn(h){ const [r,g,b]=hexRgb(h); return (0.299*r+0.587*g+0.114*b)>150?'#1f2933':'#fff'; }
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function hatchDefs(svg,id){
   const p=el('pattern',{id,width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},el('defs',{},svg));
   el('rect',{width:6,height:6,fill:'#f1f2f5'},p); el('rect',{width:3,height:6,fill:'#dfe3e8'},p);
@@ -414,7 +756,7 @@ function renderHead(){
 /* ================= Körper ================= */
 const BAR_MIN=20, MS_MARGIN=200;   // MS_MARGIN: Platz rechts für Meilenstein-Beschriftungen am Planende
 function geom(it){
-  const fk=fillOf(it), fill=PALETTE[fk][1];
+  const {fk,fill}=axis.frame?frameFill(it):{fk:fillOf(it),fill:PALETTE[fillOf(it)][1]};
   if(it.type==='milestone'){
     const x=dayMid(D(it.date));
     if(x==null) return {it,off:D(it.date)<axis.m0?'L':'R',h:18,fill,fk};   // außerhalb: Randmarke
@@ -425,23 +767,32 @@ function geom(it){
   if(x1>=axis.total) return {it,off:'R',h:18,fill,fk};
   const cl=x1<0, cr=x2>axis.total;
   x1=Math.max(0,x1); x2=Math.min(axis.total,x2);
-  if(x2-x1<T){ x2=x1+T; if(x2>axis.total){ x2=axis.total; x1=x2-T; } }   // Mindestbreite (Vorausschau: 2 Tage)
-  let label=it.label||'';
+  const MW=axis.frame?4:T;
+  if(x2-x1<MW){ x2=x1+MW; if(x2>axis.total){ x2=axis.total; x1=x2-MW; } }   // Mindestbreite (Vorausschau: 2 Tage, Rahmenplan: 4 px)
+  let label=dispLabel(it);
   if(cl) label='◀ '+fmt(D(it.start))+' '+label;
   if(cr) label=label+' ▶ '+fmt(D(it.end));
+  // Rahmenplan: passt der Text nicht in einen schmalen Balken, steht er rechts daneben (wie beim Meilenstein)
+  if(axis.frame && x2-x1<90 && tw(label)+10>x2-x1) return {it,x1,x2,right:label,lines:[],h:BAR_MIN,fill,fk};
   const padx = x2-x1<40 ? 2 : 5;
   const lines=wrapText(label,x2-x1-2*padx,3);
   return {it,x1,x2,padx,lines,h:Math.max(BAR_MIN,lines.length*LINE_H+6),fill,fk};
 }
+function kids(pid){ return V.secs().filter(s=>(s.parentId||null)===pid).sort((a,b)=>a.order-b.order); }
+function subtree(sec){ return [sec].concat(...kids(sec.id).map(subtree)); }
+function descendantItems(sec){ const ids=new Set(subtree(sec).map(s=>s.id)); return data.items.filter(i=>inView(i)&&ids.has(i[V.sk])); }
+function depthOf(sec){ return sec.parentId?1+depthOf(secById(sec.parentId)):0; }
+/* Abschnittsfarbe: Palettenname oder (ältere Projekte) Hex-Wert; ohne Wahl hellgrau */
+function bandColor(sec){ return !sec.color ? SEC_DEFAULT : (PALETTE[sec.color] ? PALETTE[sec.color][1] : sec.color); }
 function layout(){
   const out=[], pos=new Map(); let y=0;
   function walk(sec,depth){
     const bh=depth===0?28:24;
     out.push({kind:'band',sec,depth,y,h:bh,color:bandColor(sec)}); y+=bh;
     if(collapsed.has(sec.id)) return;
-    const items=data.items.filter(i=>i.sectionId===sec.id);
+    const items=data.items.filter(i=>inView(i)&&i[V.sk]===sec.id);
     for(let r=0;r<sec.rows;r++){
-      let geo=items.filter(i=>i.row===r).map(geom).filter(Boolean);
+      let geo=items.filter(i=>i[V.rk]===r).map(geom).filter(Boolean);
       if(ui.printing) geo=geo.filter(g=>!g.off);
       let nl=0, nr=0;   // Randmarken nebeneinander: links am Planbeginn, rechts hinter dem Planende
       for(const g of geo) if(g.off) g.mx = g.off==='L' ? 2+16*nl++ : axis.total+4+16*nr++;
@@ -457,13 +808,13 @@ function layout(){
 }
 let L=null;
 function renderBody(){
-  const host=document.getElementById('body');
+  const host=document.getElementById(V.host);
   host.querySelectorAll('svg').forEach(s=>s.remove());
-  L=layout(); const H=Math.max(L.height,40);
+  L=V.L=layout(); const H=Math.max(L.height,40);
   const svg=el('svg',{width:axis.total+MS_MARGIN,height:H+1,viewBox:`0 0 ${axis.total+MS_MARGIN} ${H+1}`,style:'overflow:visible'});
   host.prepend(svg);
   hatchDefs(svg,'hatchB'); arrowDefs(svg);
-  drawBackground(svg,0,H,'hatchB');
+  if(axis.frame) drawFrameBg(svg,0,H); else drawBackground(svg,0,H,'hatchB');
   const linkLayer=el('g',{}), itemLayer=el('g',{});   // Ebenen: Hintergrund · Pfeile · Vorgänge
   for(const o of L.out){
     if(o.kind==='band') drawBand(svg,o);
@@ -471,15 +822,66 @@ function renderBody(){
     else drawAdd(svg,o);
   }
   svg.append(linkLayer,itemLayer);
-  drawLinks(linkLayer);
+  if(!axis.frame) drawLinks(linkLayer);
   const tx=dayMid(todayUTC());
   if(tx!=null) el('line',{x1:tx,x2:tx,y1:0,y2:H,stroke:'var(--today)','stroke-width':1.5,opacity:.8,'pointer-events':'none'},svg);
-  if(!data.sections.length) txt(svg,10,24,'Noch keine Abschnitte – oben „＋ Abschnitt“ anlegen.',{fill:'#6b7684'});
+  if(!V.secs().length) txt(svg,10,24,axis.frame?'Noch keine Abschnitte – oben „＋ Abschnitt“ anlegen.':'Noch keine Abschnitte – oben „＋ Abschnitt“ anlegen.',{fill:'#6b7684'});
+}
+/* Beide Pläne neu zeichnen (z. B. nach Ändern der Markierung) */
+function renderBodies(){
+  const p=V; useView(VW); renderBody();
+  if(frameOn()&&VR.axis){ useView(VR); renderBody(); }
+  useView(p);
+}
+/* Rahmenplan: Hintergrund mit Vergangenheit, Monats-/Jahreslinien und dem Zeitraum des Wochenplans */
+function drawFrameBg(svg,y0,h){
+  const tx=rX(todayUTC(),0);
+  if(tx>0) el('rect',{x:0,y:y0,width:Math.min(tx,axis.total),height:h,fill:'var(--past)'},svg);
+  const wa=VW.axis, a=Math.max(0,rX(wa.m0,0)), b=Math.min(axis.total,rX(addDays(wa.m0,13*7),0));
+  if(b>a){ el('rect',{x:a,y:y0,width:b-a,height:h,fill:'rgba(21,101,192,.07)'},svg);
+    for(const x of [a,b]) el('line',{x1:x,x2:x,y1:y0,y2:y0+h,stroke:'#1565C0','stroke-opacity':.35,'stroke-dasharray':'3 3'},svg); }
+  for(const M of axis.months){
+    const jan=M.start.getUTCMonth()===0;
+    el('line',{x1:M.x,x2:M.x,y1:y0,y2:y0+h,stroke:jan?'var(--zoneLine)':'var(--week)','stroke-width':jan?1.5:1},svg);
+  }
+  el('line',{x1:axis.total,x2:axis.total,y1:y0,y2:y0+h,stroke:'var(--week)'},svg);
+}
+const MON_N=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MON_L=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const RH_Y=20, RH_M=22, RHEAD_H=RH_Y+RH_M;
+function renderFrameHead(){
+  const host=document.getElementById('rhead'); host.innerHTML='';
+  const W=axis.total+MS_MARGIN, svg=el('svg',{width:W,height:RHEAD_H+1,viewBox:`0 0 ${W} ${RHEAD_H+1}`},host);
+  drawFrameBg(svg,RH_Y,RH_M);
+  // Jahre
+  let i=0; const ms=axis.months;
+  while(i<ms.length){
+    const y=ms[i].start.getUTCFullYear(); let j=i; while(j+1<ms.length&&ms[j+1].start.getUTCFullYear()===y) j++;
+    const x=ms[i].x, w=ms[j].x+ms[j].w-x;
+    el('rect',{x,y:0,width:w,height:RH_Y,fill:'#eef0f3',stroke:'var(--week)'},svg);
+    if(w>30) txt(svg,x+w/2,14,String(y),{'text-anchor':'middle','font-weight':600,fill:'#2f3a47'});
+    i=j+1;
+  }
+  // Monate: Klick setzt den Stichtag des Wochenplans auf den Monatsanfang
+  for(const M of ms){
+    const g=el('g',{style:ui.printing?'':'cursor:pointer'},svg), mo=M.start.getUTCMonth();
+    el('rect',{x:M.x,y:RH_Y,width:M.w,height:RH_M,fill:'transparent'},g);
+    const lab=M.w>=tw('Mär 27')+8?MON_N[mo]+' '+String(M.start.getUTCFullYear()).slice(2):M.w>=tw('Mär')+6?MON_N[mo]:MON_N[mo][0];
+    txt(g,M.x+M.w/2,RH_Y+15,lab,{'text-anchor':'middle','font-size':11,fill:'#2f3a47'});
+    tip(g,MON_L[mo]+' '+M.start.getUTCFullYear()+(ui.printing?'':'\nKlick: Wochenplan auf diesen Monat stellen'));
+    if(!ui.printing) g.addEventListener('click',()=>{ stichtag=M.start; inp.value=iso(stichtag); render(); });
+  }
+  el('line',{x1:0,x2:axis.total,y1:RH_Y,y2:RH_Y,stroke:'var(--week)'},svg);
+  el('line',{x1:0,x2:axis.total,y1:RHEAD_H,y2:RHEAD_H,stroke:'var(--zoneLine)'},svg);
+  const tx=dayMid(todayUTC());
+  if(tx!=null) el('line',{x1:tx,x2:tx,y1:RHEAD_H-5,y2:RHEAD_H,stroke:'var(--today)','stroke-width':2},svg);
 }
 function drawBand(svg,o){
-  const {sec,depth,y,h,color}=o, top=depth===0, isC=collapsed.has(sec.id);
+  const {sec,depth,y,h,color}=o, top=depth===0, isC=collapsed.has(sec.id), v=V;
   const g=el('g',{},svg);
-  el('rect',{x:0,y,width:axis.total,height:h,fill:tint(color,top?.78:.9)},g);
+  const bg=el('rect',{x:0,y,width:axis.total,height:h,fill:tint(color,top?.78:.9)},g);
+  if(!ui.printing){ bg.style.cursor='ns-resize'; tip(bg,'Nach oben ziehen: leere Zeilen darüber entfernen\nNach unten ziehen: Zeilen darüber hinzufügen');
+    bg.addEventListener('pointerdown',e=>{ useView(v); bandStart(e,sec); }); }
   el('line',{x1:0,x2:axis.total,y1:y+h,y2:y+h,stroke:tint(color,top?.45:.7)},g);
   if(top) el('rect',{x:0,y,width:4,height:h,fill:color},g);
   const ix=8+depth*16;
@@ -487,17 +889,17 @@ function drawBand(svg,o){
   el('rect',{x:ix-4,y,width:18,height:h,fill:'transparent'},tg);
   if(!ui.printing) txt(tg,ix,y+h/2+4,isC?'▸':'▾',{fill:color,'font-size':12});
   tip(tg,isC?'Aufklappen':'Zuklappen');
-  tg.addEventListener('click',()=>{ isC?collapsed.delete(sec.id):collapsed.add(sec.id); saveCollapsed(); closeAll(); renderBody(); });
+  tg.addEventListener('click',()=>{ isC?collapsed.delete(sec.id):collapsed.add(sec.id); saveCollapsed(); closeAll(); useView(v); renderBody(); });
   const tt=txt(g,ix+14,y+h/2+4,sec.title,{'font-weight':top?700:600,'font-size':top?13:12,fill:'#1f2933'});
   tt.style.cursor='text';
   tip(tt,'Doppelklick: umbenennen');
-  tt.addEventListener('dblclick',()=>renameSection(sec,o));
+  tt.addEventListener('dblclick',()=>{ useView(v); renameSection(sec,o); });
   const mx=ix+14+tw(sec.title)*(top?1.12:1.04)+10;
   const mg=el('g',{class:'more',style:ui.printing?'display:none':''},g);
   el('rect',{x:mx-4,y:y+3,width:22,height:h-6,rx:3,fill:'rgba(255,255,255,.6)'},mg);
   txt(mg,mx+7,y+h/2+4,'⋯',{'text-anchor':'middle','font-weight':700,fill:'#2f3a47'});
   tip(mg,'Abschnitt bearbeiten');
-  mg.addEventListener('click',e=>{ e.stopPropagation(); openSecMenu(sec,e); });
+  mg.addEventListener('click',e=>{ e.stopPropagation(); useView(v); openSecMenu(sec,e); });
   if(isC){   // Sammelbalken
     let a=Infinity,b=-Infinity;
     for(const it of descendantItems(sec)){
@@ -512,29 +914,31 @@ function drawAdd(svg,o){
   const g=el('g',{class:'addrow'},svg);
   const bg=el('rect',{x:0,y:o.y,width:axis.total,height:o.h,fill:'transparent',class:'rowbg'},g);
   txt(g,8+(depthOf(o.sec)+1)*16,o.y+11,'＋ Zeile (klicken oder hierher ziehen)',{'font-size':10,fill:'#6b7684','pointer-events':'none'});
-  bg.addEventListener('pointerdown',e=>startDrag(e,{mode:'create',sec:o.sec.id,r:'new'}));
+  const v=V; bg.addEventListener('pointerdown',e=>{ useView(v); startDrag(e,{mode:'create',sec:o.sec.id,r:'new'}); });
 }
 function drawRow(svg,o,layer){
-  const cy=o.y+o.h/2;
+  const cy=o.y+o.h/2, v=V;
   const bg=el('rect',{x:0,y:o.y,width:axis.total,height:o.h,fill:'transparent',class:'rowbg'},svg);
-  bg.addEventListener('pointerdown',e=>startDrag(e,{mode:'create',sec:o.sec.id,r:o.r}));
+  bg.addEventListener('pointerdown',e=>{ useView(v); startDrag(e,{mode:'create',sec:o.sec.id,r:o.r}); });
+  const PALEX=new Set([...PALE,'_none']);
   for(const g of o.geo){
-    const it=g.it, sel=ui.sel===it.id;
+    const it=g.it, sel=ui.sel===it.id, lab=dispLabel(it);
     if(g.off){ drawOffMarker(layer,g,cy,sel); continue; }
-    const grp=el('g',{class:'item'+(ui.drag&&ui.drag.id===it.id&&ui.drag.moved?' dragging':''),'data-id':it.id},layer);
-    grp.addEventListener('pointerdown',e=>startDrag(e,{mode:e.target.dataset.h||'move',id:it.id}));
+    const grp=el('g',{class:'item'+(it.lock?' locked':'')+(ui.drag&&ui.drag.id===it.id&&ui.drag.moved?' dragging':''),'data-id':it.id},layer);
+    grp.addEventListener('pointerdown',e=>{ useView(v); startDrag(e,{mode:e.target.dataset.h||'move',id:it.id}); });
+    const lockTip=it.lock?'\n🔒 Gesperrt: Termin lässt sich nicht verschieben (nur in eine andere Zeile)':'';
     if(g.ms){
       const s=8;
       el('path',{d:`M${g.x} ${cy-s}L${g.x+s} ${cy}L${g.x} ${cy+s}L${g.x-s} ${cy}Z`,fill:g.fill,
-        stroke:it.border?BORDERS[it.border][1]:(PALE.has(g.fk)?'#8a8f96':'#fff'),'stroke-width':it.border?2:1},grp);
-      txt(grp,g.x+s+4,cy+4,it.label||'',{fill:statusColor(it)||'#1f2933',stroke:'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'});
-      if(sel) el('rect',{x:g.x-s-3,y:cy-s-3,width:2*s+6+tw(it.label||'')+6,height:2*s+6,rx:3,fill:'none',stroke:'#1f2933','stroke-dasharray':'3 2'},grp);
-      tip(grp,(it.label||'(ohne Text)')+'\n'+fmtY(D(it.date))+ownerTip(it));
+        stroke:it.border?BORDERS[it.border][1]:(PALEX.has(g.fk)?'#8a8f96':'#fff'),'stroke-width':it.border?2:1},grp);
+      txt(grp,g.x+s+4,cy+4,lab,{fill:statusColor(it)||'#1f2933',stroke:'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'});
+      if(sel) el('rect',{x:g.x-s-3,y:cy-s-3,width:2*s+6+tw(lab)+6,height:2*s+6,rx:3,fill:'none',stroke:'#1f2933','stroke-dasharray':'3 2'},grp);
+      tip(grp,(it.label||'(ohne Text)')+'\n'+fmtY(D(it.date))+ownerTip(it)+lockTip);
       connector(grp,g.x,cy-s-7);
       continue;
     }
     const top=cy-g.h/2, w=Math.max(1,g.x2-g.x1-1), x=g.x1+0.5;
-    el('rect',{x,y:top,width:w,height:g.h,rx:3,fill:g.fill,stroke:PALE.has(g.fk)?'#b9bec5':'none'},grp);
+    el('rect',{x,y:top,width:w,height:g.h,rx:3,fill:g.fill,stroke:PALEX.has(g.fk)?'#b9bec5':'none'},grp);
     if(it.border) el('rect',{x:x+1,y:top+1,width:Math.max(0,w-2),height:g.h-2,rx:2,fill:'none',stroke:BORDERS[it.border][1],'stroke-width':2},grp);
     const sc=statusColor(it), fg=sc||textOn(g.fill), n=g.lines.length, ty=top+(g.h-n*LINE_H)/2+11;
     const pill = sc && contrast(sc,g.fill)<3;      // z. B. rote Schrift auf rotem Balken: heller Hinterleger
@@ -542,27 +946,34 @@ function drawRow(svg,o,layer){
       if(pill) el('rect',{x:g.x1+g.padx-2,y:ty+i*LINE_H-11,width:tw(ln)+4,height:14,rx:2,fill:'#fff',opacity:.93},grp);
       txt(grp,g.x1+g.padx,ty+i*LINE_H,ln,{fill:fg});
     });
-    if(sel) el('rect',{x:x-3,y:top-3,width:w+6,height:g.h+6,rx:4,fill:'none',stroke:'#1f2933','stroke-dasharray':'3 2'},grp);
-    const hw=Math.min(6,w/4);
-    el('rect',{x,y:top,width:hw,height:g.h,fill:'transparent','data-h':'L',class:'hnd'},grp);
-    el('rect',{x:x+w-hw,y:top,width:hw,height:g.h,fill:'transparent','data-h':'R',class:'hnd'},grp);
-    tip(grp,(it.label||'(ohne Text)')+'\n'+fmt(D(it.start))+' – '+fmtY(D(it.end))+ownerTip(it));
+    if(g.right) txt(grp,g.x2+4,cy+4,g.right,{fill:sc||'#1f2933',stroke:'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'});
+    const sw=g.right?w+4+tw(g.right)+4:w;
+    if(sel) el('rect',{x:x-3,y:top-3,width:sw+6,height:g.h+6,rx:4,fill:'none',stroke:'#1f2933','stroke-dasharray':'3 2'},grp);
+    if(!it.lock){
+      const hw=Math.min(6,w/4);
+      el('rect',{x,y:top,width:hw,height:g.h,fill:'transparent','data-h':'L',class:'hnd'},grp);
+      el('rect',{x:x+w-hw,y:top,width:hw,height:g.h,fill:'transparent','data-h':'R',class:'hnd'},grp);
+    }
+    tip(grp,(it.label||'(ohne Text)')+'\n'+fmt(D(it.start))+' – '+fmtY(D(it.end))+ownerTip(it)+lockTip);
     connector(grp,g.x2+7,cy);
   }
 }
 /* Randmarke für Vorgänge ganz außerhalb des Zeitraums: Klick = Details, Doppelklick = hinspringen */
+function itemDates(it){ return it.type==='milestone' ? fmtY(D(it.date)) : fmt(D(it.start))+' – '+fmtY(D(it.end)); }
 function drawOffMarker(layer,g,cy,sel){
   const it=g.it, x=g.mx, L1=g.off==='L';
   const grp=el('g',{class:'item offm','data-id':it.id},layer);
   const d = L1 ? `M${x} ${cy}L${x+6} ${cy-8}H${x+14}V${cy+8}H${x+6}Z` : `M${x+14} ${cy}L${x+8} ${cy-8}H${x}V${cy+8}H${x+8}Z`;
   el('path',{d,fill:g.fill,stroke:'#4a5563','stroke-width':1,'stroke-dasharray':'2 1.5'},grp);
   if(sel) el('rect',{x:x-3,y:cy-11,width:20,height:22,rx:3,fill:'none',stroke:'#1f2933','stroke-dasharray':'3 2'},grp);
-  tip(grp,(L1?'Liegt vor dem sichtbaren Zeitraum':'Liegt nach dem sichtbaren Zeitraum')+':\n'+(it.label||'(ohne Text)')+'\n'+itemDates(it)+ownerTip(it)+'\nKlick: Details · Doppelklick: hinspringen');
-  grp.addEventListener('pointerdown',e=>startDrag(e,{mode:'off',id:it.id}));
+  tip(grp,(L1?'Liegt vor dem sichtbaren Zeitraum':'Liegt nach dem sichtbaren Zeitraum')+':\n'+(it.label||'(ohne Text)')+'\n'+itemDates(it)+ownerTip(it)+'\nKlick: Details'+(axis.frame?'':' · Doppelklick: hinspringen')+' · senkrecht ziehen: andere Zeile');
+  const v=V; grp.addEventListener('pointerdown',e=>{ useView(v); startDrag(e,{mode:'off',id:it.id}); });
 }
 /* Stichtag so setzen, dass der Vorgang sichtbar wird, und ihn markieren */
 function jumpTo(id,openPop){
   const it=byId(id); if(!it) return;
+  useView(VW);
+  if(it.wk===false){ ui.sel=id; render(); return; }   // nur im Rahmenplan
   stichtag=D(it.type==='milestone'?it.date:it.start); inp.value=iso(stichtag);
   collapsed.delete(it.sectionId); const s=secById(it.sectionId); if(s&&s.parentId) collapsed.delete(s.parentId); saveCollapsed();
   ui.sel=id; ui.selLink=null; closeAll(true); render();
@@ -574,7 +985,7 @@ function jumpTo(id,openPop){
 
 /* Anfasser zum Ziehen eines Pfeils (erscheint beim Überfahren) */
 function connector(grp,cx,cy){
-  if(ui.printing) return;
+  if(ui.printing||axis.frame) return;   // Pfeile nur im Wochenplan
   const c=el('circle',{cx,cy,r:5,fill:'#fff',stroke:'#1565C0','stroke-width':1.6,class:'cnx','data-h':'C'},grp);
   tip(c,'Ziehen: Pfeil zu einem anderen Vorgang');
 }
@@ -589,6 +1000,7 @@ function arrowDefs(svg){
   }
 }
 const linkKey = l => l.from+'>'+l.to;
+const endDate = it => D(it.type==='milestone'?it.date:it.end);
 const startDate = it => D(it.type==='milestone'?it.date:it.start);
 /* Konflikt: Nachfolger beginnt, bevor der Vorgänger fertig ist */
 function linkConflict(l){
@@ -638,11 +1050,11 @@ function openLinkPop(l,ev){
 function deleteLink(k){
   snap(); data.links=data.links.filter(l=>linkKey(l)!==k); ui.selLink=null; closeAll(true); commit();
 }
-function ownerTip(it){ const o=it.ownerId&&ownerById(it.ownerId); return (o?'\nOwner / Thema: '+o.name:'')+'\nStatus: '+STATUS[statusOf(it)][0]+(it.src?'\n\nAus dem Protokoll-Board:\n'+it.src.text:''); }
+function ownerTip(it){ const o=it.ownerId&&ownerById(it.ownerId), c=axis.frame&&it.cat&&catById(it.cat); return (axis.frame?'\nKategorie: '+(c?c.name:'ohne'):'')+(o?'\nOwner / Thema: '+o.name:'')+'\nStatus: '+STATUS[statusOf(it)][0]+(it.src?'\n\nAus dem Protokoll-Board:\n'+it.src.text:''); }
 
 /* ================= Ziehen: anlegen, verschieben, Länge ändern ================= */
 const ui={sel:null,drag:null,lastClick:null};
-const bodyEl=document.getElementById('body');
+let bodyEl=document.getElementById('body');
 function localPt(e){ const r=bodyEl.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; }
 function slotAtY(y){
   let best=null;
@@ -651,7 +1063,8 @@ function slotAtY(y){
 }
 /* Keine Überlappung in einer Zeile: liegt ein Vorgang (sichtbar oder zeitlich) auf einem anderen,
    kommt er in die Zeile direkt darunter, wenn die dort frei ist, sonst in eine neu eingefügte Zeile darunter. */
-function xRange(g){ return g.ms ? [g.x-9, g.x+12+(g.it.label?tw(g.it.label)+4:0)] : [g.x1,g.x2]; }
+function xRange(g){ const l=dispLabel(g.it); return g.ms ? [g.x-9, g.x+12+(l?tw(l)+4:0)] : g.right ? [g.x1,g.x2+8+tw(g.right)] : [g.x1,g.x2]; }
+function dRange(it){ return it.type==='milestone' ? [it.date,it.date] : [it.start,it.end]; }
 function collides(a,b){
   const ga=geom(a), gb=geom(b);
   const A=dRange(a), B=dRange(b);
@@ -660,13 +1073,32 @@ function collides(a,b){
   const ra=xRange(ga), rb=xRange(gb);                          // Vorausschau-Mindestbreite, Meilenstein-Text
   return ra[0]<rb[1]-1 && rb[0]<ra[1]-1;
 }
+/* Randmarken (ganz außerhalb des Zeitraums) stehen nebeneinander und zählen nicht als Überlappung.
+   Kommen sie durch einen anderen Stichtag ins Bild und überlappen dann, werden sie beim Zeichnen auseinandergesetzt. */
 function place(it){
-  if(!it) return; const sec=secById(it.sectionId); if(!sec) return;
-  const free=r=>!data.items.some(o=>o!==it && o.sectionId===sec.id && o.row===r && collides(it,o));
-  if(free(it.row)) return;
-  if(it.row+1<sec.rows && free(it.row+1)){ it.row++; return; }
-  data.items.forEach(o=>{ if(o!==it && o.sectionId===sec.id && o.row>it.row) o.row++; });
-  sec.rows++; it.row++;
+  if(!it||!inView(it)) return; const S=V.sk, R=V.rk, sec=V.secs().find(s=>s.id===it[S]); if(!sec) return;
+  if(geom(it).off) return;
+  const free=r=>!data.items.some(o=>o!==it && inView(o) && o[S]===sec.id && o[R]===r && !geom(o).off && collides(it,o));
+  if(free(it[R])) return;
+  if(it[R]+1<sec.rows && free(it[R]+1)){ it[R]++; return; }
+  data.items.forEach(o=>{ if(o!==it && inView(o) && o[S]===sec.id && o[R]>it[R]) o[R]++; });
+  sec.rows++; it[R]++;
+}
+function sortOutVisible(){
+  let changed=false;
+  for(let guard=0; guard<500; guard++){
+    let hit=null;
+    for(const s of V.secs()){
+      for(let r=0; r<s.rows && !hit; r++){
+        const its=data.items.filter(i=>inView(i) && i[V.sk]===s.id && i[V.rk]===r && !geom(i).off);
+        for(let a=0; a<its.length && !hit; a++) for(let b=a+1; b<its.length && !hit; b++) if(collides(its[a],its[b])) hit=its[b];
+      }
+      if(hit) break;
+    }
+    if(!hit) return changed;
+    place(hit); changed=true;
+  }
+  return changed;
 }
 function startDrag(e,d){
   if(e.button!==0) return;
@@ -674,8 +1106,8 @@ function startDrag(e,d){
   if(document.activeElement && document.activeElement!==document.body) document.activeElement.blur();   // offene Eingaben übernehmen
   closeAll(true);
   const p=localPt(e);
-  Object.assign(d,{cx:e.clientX,cy:e.clientY,moved:false,p0:p,gp:dateAtX(p.x),
-    rowsOrig:Object.fromEntries(data.sections.map(s=>[s.id,s.rows]))});
+  Object.assign(d,{cx:e.clientX,cy:e.clientY,moved:false,p0:p,gp:dateAtX(p.x),view:V,
+    rowsOrig:Object.fromEntries(V.secs().map(s=>[s.id,s.rows]))});
   if(d.id) d.orig=JSON.parse(JSON.stringify(byId(d.id)));
   ui.drag=d;
   document.addEventListener('pointermove',onMove);
@@ -683,7 +1115,10 @@ function startDrag(e,d){
 }
 function onMove(e){
   const d=ui.drag; if(!d) return;
-  if(d.mode==='off') return;      // Randmarken lassen sich nicht ziehen
+  useView(d.view);
+  if(d.mode==='band'){ bandDrag(d,e); return; }
+  const it0=d.id&&byId(d.id);
+  if(it0&&it0.lock&&(d.mode==='L'||d.mode==='R')) return;      // gesperrt: Länge bleibt
   if(!d.moved){
     if(Math.hypot(e.clientX-d.cx,e.clientY-d.cy)<4) return;
     d.moved=true; if(d.mode!=='C') snap();
@@ -691,7 +1126,7 @@ function onMove(e){
       const sec=secById(d.sec); let row=d.r; if(row==='new'){ row=sec.rows; sec.rows++; }
       d.anchor=pointIndexAtOrLeft(d.p0.x);
       const s=axis.points[d.anchor].date;
-      const it={id:uid(),sectionId:sec.id,row,type:'bar',start:iso(s),end:iso(s),label:''};
+      const it=newItem(sec,row,{type:'bar',start:iso(s),end:iso(s)});
       data.items.push(it); d.id=it.id; d.isNew=true; ui.sel=it.id;
     }
   }
@@ -706,19 +1141,25 @@ function onMove(e){
     if(ge && ge.dataset.id!==d.id){ ge.classList.add('target'); ge.style.filter='drop-shadow(0 0 3px #1565C0)'; }
     return;
   }
-  if(d.mode==='move'){
-    const delta=wdBetween(d.gp,dateAtX(p.x));
-    if(it.type==='milestone'){
-      it.date=iso(snapVS(addWd(D(d.orig.date),delta)));
-    }else{
-      const s=snapVS(addWd(D(d.orig.start),delta));
-      it.start=iso(s); it.end=iso(addWd(s,wdBetween(D(d.orig.start),D(d.orig.end))));
+  if(d.mode==='off'){   // Randmarke: nur Zeile/Abschnitt wechseln, Termine bleiben
+    const slot=slotAtY(p.y);
+    if(slot){ it[V.sk]=slot.sec.id; if(slot.kind==='add'){ it[V.rk]=slot.sec.rows; slot.sec.rows++; } else it[V.rk]=slot.r; }
+  }else if(d.mode==='move'){
+    if(!it.lock){   // gesperrte Termine: nur in eine andere Zeile, Termine bleiben
+      const delta=wdBetween(d.gp,dateAtX(p.x));
+      if(it.type==='milestone'){
+        it.date=iso(snapVS(addWd(D(d.orig.date),delta)));
+      }else{
+        let s=snapVS(addWd(D(d.orig.start),delta));
+        if(axis.frame && dow(D(d.orig.start))===0) s=nearMonday(s);    // Rahmenplan: Wochenbalken rasten am Montag ein
+        it.start=iso(s); it.end=iso(addWd(s,wdBetween(D(d.orig.start),D(d.orig.end))));
+      }
     }
     const slot=slotAtY(p.y);
     if(slot){
       const sec=slot.sec;
-      if(slot.kind==='add'){ it.sectionId=sec.id; it.row=sec.rows; sec.rows++; }
-      else { it.sectionId=sec.id; it.row=slot.r; }
+      if(slot.kind==='add'){ it[V.sk]=sec.id; it[V.rk]=sec.rows; sec.rows++; }
+      else { it[V.sk]=sec.id; it[V.rk]=slot.r; }
     }
   }else if(d.mode==='L'){
     const b=nearestPoint(p.x); if(b.end) return;
@@ -733,10 +1174,38 @@ function onMove(e){
   }
   renderBody();
 }
+/* Abschnittskopf senkrecht ziehen: nach oben entfernt leere Zeilen direkt darüber (bis zum ersten Vorgang),
+   nach unten fügt es dort leere Zeilen hinzu. Die Zeilen gehören dem Abschnitt, der direkt darüber endet. */
+function bandStart(e,sec){
+  const i=L.out.findIndex(o=>o.kind==='band'&&o.sec===sec); let k=i-1;
+  while(k>=0&&L.out[k].kind==='add') k--;
+  const above=k>=0&&L.out[k].kind==='row'?L.out[k].sec:null;
+  if(!above){ return; }
+  const used=r=>data.items.some(it=>inView(it)&&it[V.sk]===above.id&&it[V.rk]===r);
+  const hs=[];   // Höhen der leeren Zeilen am Ende von „above“, von unten nach oben
+  for(let j=k; j>=0 && L.out[j].kind==='row' && L.out[j].sec===above && L.out[j].r===above.rows-1-hs.length && !used(L.out[j].r); j--) hs.push(L.out[j].h);
+  startDrag(e,{mode:'band',sec:above.id,rows0:above.rows,hs});
+  document.body.style.cursor='ns-resize';
+}
+function bandDrag(d,e){
+  const dy=e.clientY-d.cy;
+  if(!d.moved){ if(Math.abs(dy)<4) return; d.moved=true; snap(); }
+  const sec=secById(d.sec); let n=d.rows0;
+  if(dy<0){ let sum=0, k=0; while(k<d.hs.length && -dy>=sum+d.hs[k]/2){ sum+=d.hs[k]; k++; } n-=k; }
+  else n+=Math.floor((dy+15)/30);
+  if(sec.rows!==n){ sec.rows=n; renderBody(); }
+}
+/* Neuer Vorgang in der aktuellen Ansicht: im Rahmenplan angelegt = Rahmentermin, nur dort sichtbar */
+function newItem(sec,row,props){
+  const it=Object.assign({id:uid(),label:''},props);
+  it[V.sk]=sec.id; it[V.rk]=row;
+  if(V.key==='r'){ it.rt=true; it.wk=false; }
+  return it;
+}
 function trimRows(rowsOrig){
-  for(const s of data.sections){
+  for(const s of V.secs()){
     const orig=rowsOrig[s.id]??0;
-    while(s.rows>orig && !data.items.some(i=>i.sectionId===s.id && i.row===s.rows-1)) s.rows--;
+    while(s.rows>orig && !data.items.some(i=>inView(i) && i[V.sk]===s.id && i[V.rk]===s.rows-1)) s.rows--;
   }
 }
 function onUp(e){
@@ -744,6 +1213,8 @@ function onUp(e){
   document.removeEventListener('pointermove',onMove);
   document.removeEventListener('pointerup',onUp);
   if(!d) return;
+  const v=d.view; useView(v);
+  if(d.mode==='band'){ document.body.style.cursor=''; if(d.moved) commit(); return; }
   if(d.moved && d.mode==='C'){
     if(d.tmp) d.tmp.remove();
     const t=document.elementFromPoint(e.clientX,e.clientY), ge=t&&t.closest&&t.closest('.item'), tid=ge&&ge.dataset.id;
@@ -753,28 +1224,30 @@ function onUp(e){
     return;
   }
   if(d.moved){
-    place(byId(d.id)); trimRows(d.rowsOrig); commit();
-    if(d.isNew) editLabel(d.id,true);
+    const it=byId(d.id); place(it); trimRows(d.rowsOrig);
+    if(it){ const o=v===VW?VR:VW; if(o.axis&&inView(it,o)) withView(o,()=>place(it)); }   // neue Termine auch im anderen Plan ohne Überlappung
+    commit();
+    if(d.isNew){ useView(v); editLabel(d.id,true); }
     return;
   }
   // Klick / Doppelklick
-  const key=d.id||('bg:'+d.sec+':'+d.r), now=Date.now();
+  const key=v.key+':'+(d.id||('bg:'+d.sec+':'+d.r)), now=Date.now();
   const dbl=ui.lastClick && ui.lastClick.key===key && now-ui.lastClick.t<400;
   ui.lastClick=dbl?null:{key,t:now};
   if(d.id && d.mode==='off'){
-    if(dbl) jumpTo(d.id,true); else { ui.sel=d.id; ui.selLink=null; renderBody(); openItemPop(d.id,e); }
+    if(dbl&&v===VW) jumpTo(d.id,true); else { ui.sel=d.id; ui.selLink=null; renderBodies(); openItemPop(d.id,e); }
   }else if(d.id){
-    ui.sel=d.id; ui.selLink=null; renderBody();
+    ui.sel=d.id; ui.selLink=null; renderBodies();
     if(dbl){ closeAll(true); editLabel(d.id,false); } else openItemPop(d.id,e);
   }else if(dbl){
     snap();
     const sec=secById(d.sec); let row=d.r; if(row==='new'){ row=sec.rows; sec.rows++; }
-    const it={id:uid(),sectionId:sec.id,row,type:'milestone',date:iso(snapVS(dateAtX(d.p0.x))),label:''};
-    data.items.push(it); ui.sel=it.id; commit(); editLabel(it.id,true);
+    const it=newItem(sec,row,{type:'milestone',date:iso(snapVS(dateAtX(d.p0.x)))});
+    data.items.push(it); ui.sel=it.id; commit(); useView(v); editLabel(it.id,true);
   }else if(d.r==='new'){
     snap(); secById(d.sec).rows++; ui.sel=null; commit();
   }else{
-    ui.sel=null; renderBody();
+    ui.sel=null; renderBodies();
   }
 }
 
@@ -799,14 +1272,16 @@ function editLabel(id,isNew){
   const g=o.geo.find(g=>g.it.id===id), it=g.it, cy=o.y+o.h/2;
   if(g.off) return;
   const box = g.ms ? {x:g.x+12,y:cy-16,w:220,h:32} : {x:g.x1,y:cy-Math.max(g.h,32)/2,w:Math.max(g.x2-g.x1,200),h:Math.max(g.h,46)};
+  const view=V;
   inlineEdit(box,it.label||'',v=>{
+    useView(view);
     if(v===null){ if(isNew && !it.label){ data.items=data.items.filter(i=>i!==it); ui.sel=null; trimAll(); commit(); } return; }
     if(v===(it.label||'')) return;
     if(!isNew) snap();
-    it.label=v; if(it.type==='milestone') place(it); commit();   // längere Meilenstein-Beschriftung kann anstoßen
+    it.label=v; placeBoth(it); commit();   // längere Beschriftung (Meilenstein, Rahmenplan) kann anstoßen
   });
 }
-function trimAll(){ trimRows(Object.fromEntries(data.sections.map(s=>[s.id,0]))); }
+function trimAll(){ trimRows(Object.fromEntries(V.secs().map(s=>[s.id,0]))); }
 function renameSection(sec,o){
   inlineEdit({x:8+o.depth*16+10,y:o.y,w:280,h:o.h+4},sec.title,v=>{
     if(v===null||v===''||v===sec.title) return; snap(); sec.title=v; commit();
@@ -826,13 +1301,14 @@ function placeUnder(pop,btn){
 }
 function closeAll(keepSel){
   document.querySelectorAll('.pop').forEach(p=>p.classList.remove('open'));
-  if(!keepSel && (ui.sel||ui.selLink)){ ui.sel=null; ui.selLink=null; if(L) renderBody(); }
+  if(!keepSel && (ui.sel||ui.selLink)){ ui.sel=null; ui.selLink=null; if(VW.L) renderBodies(); }
 }
 /* Klick neben ein offenes Menü schließt es (auch im Plan oder in der Kopfleiste) */
 document.addEventListener('pointerdown',e=>{
+  if(data&&VW.axis) useView(VW);        // Standard: Wochenplan; Elemente im Rahmenplan schalten selbst um
   const t=e.target;
   if(t.closest('.pop')||t.classList.contains('ied')) return;
-  if(t.closest('#btnBL,#btnOwn,#btnProj,#btnAuto,#btnOff')) return;          // diese Knöpfe schalten ihr Menü selbst auf/zu
+  if(t.closest('#btnBL,#btnOwn,#btnProj,#btnAuto,#btnOff,#rCats,#btnPrint,#btnPng')) return;         // diese Knöpfe schalten ihr Menü selbst auf/zu
   document.querySelectorAll('.pop.open').forEach(p=>p.classList.remove('open'));
   if(!t.closest('svg') && !t.closest('.tb')) closeAll();               // Klick ins Leere hebt auch die Markierung auf
 },true);
@@ -860,35 +1336,80 @@ function pickColor(anchor,current,cb,withDefault){
 
 /* Detailfenster eines Vorgangs */
 const itemPop=document.getElementById('itemPop');
-function openItemPop(id,ev){
+function sectionOptions(cur){
+  const out=[];
+  (function w(pid,dep){ for(const s of kids(pid)){ out.push(`<option value="${s.id}"${s.id===cur?' selected':''}>${'  '.repeat(dep)}${dep?'└ ':''}${esc(s.title)}</option>`); w(s.id,dep+1); } })(null,0);
+  return out.join('');
+}
+function ensureFrameAxis(){ if(frameOn()&&VW.axis) VR.axis=buildFrameAxis(VW.axis.total); }
+function openItemPop(id,ev,view){
   const it=byId(id); if(!it) return;
-  const ms=it.type==='milestone', o=it.ownerId&&ownerById(it.ownerId);
+  const v=view||V; useView(v);
+  const ms=it.type==='milestone', o=it.ownerId&&ownerById(it.ownerId), lk=!!it.lock, dis=lk?' disabled':'';
+  const inW=it.wk!==false, rt=!!it.rt, cat=it.cat&&catById(it.cat);
+  const fsecOpts=rt&&data.frame?withView(VR,()=>sectionOptions(it.fSec)):'', wsecOpts=inW?withView(VW,()=>sectionOptions(it.sectionId)):'';
   itemPop.innerHTML=`
     <div class="f">
       <span>Bezeichnung</span><textarea id="pLabel" rows="2">${esc(it.label||'')}</textarea>
-      <span>Art</span><div class="rowx"><label><input type="radio" name="pTyp" value="bar"${ms?'':' checked'}> Balken</label><label><input type="radio" name="pTyp" value="milestone"${ms?' checked':''}> Meilenstein</label></div>
-      ${ms?`<span>Datum</span><input type="date" id="pDate" value="${it.date}">`
-          :`<span>Beginn</span><input type="date" id="pStart" value="${it.start}"><span>Ende</span><input type="date" id="pEnd" value="${it.end}">`}
+      <span>Art</span><div class="rowx"><label><input type="radio" name="pTyp" value="bar"${ms?'':' checked'}${dis}> Balken</label><label><input type="radio" name="pTyp" value="milestone"${ms?' checked':''}${dis}> Meilenstein</label></div>
+      ${ms?`<span>Datum</span><input type="date" id="pDate" value="${it.date}"${dis}>`
+          :`<span>Beginn</span><input type="date" id="pStart" value="${it.start}"${dis}><span>Ende</span><input type="date" id="pEnd" value="${it.end}"${dis}>`}
+      ${lk?`<span></span><span style="color:#7a5b00">🔒 Gesperrt – Termin lässt sich nicht verschieben.</span>`:''}
       <span>Owner / Thema</span><div class="rowx">
         <span class="sw${o?'':' off'}" id="pSw" style="background:${PALETTE[fillOf(it)][1]}" title="${o?'Farbe von „'+esc(o.name)+'“ ändern (gilt für alle Vorgänge)':'ohne Owner: hellgelb'}"></span>
         <select id="pOwner" style="flex:1"><option value="">— ohne (hellgelb) —</option>${data.owners.map(x=>`<option value="${x.id}"${x.id===it.ownerId?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new">＋ Neu …</option></select></div>
       <span>Umrandung</span><div class="rowx"><label><input type="checkbox" id="pBorder"${it.border?' checked':''}> an</label>
         ${Object.entries(BORDERS).map(([k,[n,h]])=>`<span class="sw bsw${it.border===k?' sel':''}" data-k="${k}" title="${n}" style="background:#fff;border:3px solid ${h}"></span>`).join('')}</div>
       <span>Status</span><select id="pStatus">${Object.entries(STATUS).map(([k,[n,,c]])=>`<option value="${k}"${statusOf(it)===k?' selected':''}>${n} (${c})</option>`).join('')}</select>
-      <span>Abschnitt</span><select id="pSec">${sectionOptions(it.sectionId)}</select>
+      ${inW?`<span>Abschnitt</span><select id="pSec">${wsecOpts}</select>`:''}
+      <span>Rahmenplan</span><div class="rowx">
+        <label title="${inW?'Termin zusätzlich im Rahmenterminplan zeigen':'Im Rahmenplan angelegt – zum Entfernen löschen oder erst „im Wochenplan“ anhaken'}"><input type="checkbox" id="pRt"${rt?' checked':''}${inW?'':' disabled'}> Rahmentermin</label>
+        ${rt?`<label title="Termin auch im 4+8-Wochenplan zeigen"><input type="checkbox" id="pWk"${inW?' checked':''}> im Wochenplan</label>
+        <label title="Gesperrte Termine lassen sich nicht verschieben"><input type="checkbox" id="pLock"${lk?' checked':''}> 🔒 gesperrt</label>`:''}</div>
+      ${rt?`<span>Kategorie</span><div class="rowx">
+        <span class="sw off" style="background:${cat?PALETTE[cat.color][1]:R_NONE}" title="Farbe im Rahmenplan (über „Kategorien“ änderbar)"></span>
+        <select id="pCat" style="flex:1"><option value="">— ohne Kategorie —</option>${data.frame.cats.map(c=>`<option value="${c.id}"${c.id===it.cat?' selected':''}>${esc(c.name)}</option>`).join('')}<option value="__new">＋ Neu …</option></select></div>
+      <span>Abschnitt Rahmenplan</span><select id="pFSec">${fsecOpts}</select>`:''}
     </div>
     ${it.src?`<div class="abh" style="margin-top:8px;max-height:90px;overflow:auto"><b>Aus dem Protokoll-Board:</b> ${esc(it.src.text)}</div>`:''}
-    ${geom(it).off?`<div class="foot" style="color:#7a5b00">Liegt ${geom(it).off==='L'?'vor':'nach'} dem sichtbaren Zeitraum.<button class="btn" id="pJump">Hinspringen</button></div>`:''}
+    ${geom(it).off?`<div class="foot" style="color:#7a5b00">Liegt ${geom(it).off==='L'?'vor':'nach'} dem sichtbaren Zeitraum.${v===VW?'<button class="btn" id="pJump">Hinspringen</button>':''}</div>`:''}
     <div class="foot"><span><button class="btn" id="pDup">Duplizieren</button></span><button class="btn danger" id="pDel">Löschen</button></div>`;
   placePop(itemPop,ev.clientX,ev.clientY);
   const q=s=>itemPop.querySelector(s);
-  const upd=fn=>{ snap(); fn(); place(it); commit(); };
+  const reopen=()=>openItemPop(id,ev,v);
+  const upd=fn=>{ snap(); useView(v); fn(); placeBoth(it); commit(); };
+  if(q('#pRt')) q('#pRt').addEventListener('change',e=>{
+    upd(()=>{
+      if(e.target.checked){
+        if(!data.frame) initFrame(); data.frame.on=true; ensureFrameAxis();
+        it.rt=true; let s=frameSecFor(it); if(!s){ s=withView(VR,()=>addSection(null,'Rahmentermine')); }
+        placeFirstIn(VR,it,s);
+      }else{ delete it.rt; delete it.fSec; delete it.fRow; delete it.lock; withView(VR,trimAll); }
+    });
+    reopen();
+  });
+  if(q('#pWk')) q('#pWk').addEventListener('change',e=>{
+    upd(()=>{
+      if(e.target.checked){ delete it.wk; let s=weekSecFor(it); if(!s) s=withView(VW,()=>addSection(null,'Abschnitt 1')); placeFirstIn(VW,it,s); }
+      else{ it.wk=false; withView(VW,trimAll); }
+    });
+    reopen();
+  });
+  if(q('#pLock')) q('#pLock').addEventListener('change',e=>{ upd(()=>{ if(e.target.checked) it.lock=true; else delete it.lock; }); reopen(); });
+  if(q('#pCat')) q('#pCat').addEventListener('change',e=>{
+    const val=e.target.value;
+    if(val==='__new'){ const name=(prompt('Name der neuen Kategorie:')||'').trim(); if(!name){ e.target.value=it.cat||''; return; }
+      upd(()=>{ it.cat=newCat(name).id; }); }
+    else upd(()=>{ if(val) it.cat=val; else delete it.cat; });
+    reopen();
+  });
+  if(q('#pFSec')) q('#pFSec').addEventListener('change',e=>upd(()=>{ const s=secById(e.target.value); withView(VR,()=>{ it.fSec=s.id; it.fRow=s.rows; s.rows++; collapsed.delete(s.id); trimAll(); }); }));
   q('#pLabel').addEventListener('change',e=>upd(()=>it.label=e.target.value.replace(/\s*\n\s*/g,' ').trim()));
   q('#pLabel').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); e.target.blur(); } });
   itemPop.querySelectorAll('[name=pTyp]').forEach(r=>r.addEventListener('change',e=>{
     upd(()=>{ if(e.target.value==='milestone'){ it.type='milestone'; it.date=it.end||it.start; delete it.start; delete it.end; }
       else { it.type='bar'; it.start=it.date; it.end=it.date; delete it.date; } });
-    openItemPop(id,ev);
+    reopen();
   }));
   if(ms) q('#pDate').addEventListener('change',e=>{ if(e.target.value) upd(()=>it.date=e.target.value); });
   else{
@@ -896,27 +1417,27 @@ function openItemPop(id,ev){
     q('#pEnd').addEventListener('change',e=>{ if(!e.target.value) return; upd(()=>{ it.end=e.target.value; if(it.end<it.start) it.start=it.end; }); q('#pStart').value=it.start; });
   }
   q('#pOwner').addEventListener('change',e=>{
-    let v=e.target.value;
-    if(v==='__new'){
+    let val=e.target.value;
+    if(val==='__new'){
       const name=(prompt('Name des neuen Owners / Themas:')||'').trim();
       if(!name){ e.target.value=it.ownerId||''; return; }
       snap(); const no=newOwner(name); it.ownerId=no.id; commit();
-    }else upd(()=>{ if(v) it.ownerId=v; else delete it.ownerId; });
-    openItemPop(id,ev);
+    }else upd(()=>{ if(val) it.ownerId=val; else delete it.ownerId; });
+    reopen();
   });
   q('#pSw').addEventListener('click',e=>{
     const ow=it.ownerId&&ownerById(it.ownerId); if(!ow) return;
-    pickColor(e.target,ow.color,k=>{ upd(()=>ow.color=k); openItemPop(id,ev); });
+    pickColor(e.target,ow.color,k=>{ upd(()=>ow.color=k); reopen(); });
   });
   q('#pBorder').addEventListener('change',e=>upd(()=>{ if(e.target.checked) it.border=it.border||'rot'; else delete it.border; }));
-  q('#pBorder').addEventListener('change',()=>openItemPop(id,ev));
-  itemPop.querySelectorAll('.bsw').forEach(s=>s.addEventListener('click',()=>{ upd(()=>it.border=s.dataset.k); openItemPop(id,ev); }));
+  q('#pBorder').addEventListener('change',()=>reopen());
+  itemPop.querySelectorAll('.bsw').forEach(s=>s.addEventListener('click',()=>{ upd(()=>it.border=s.dataset.k); reopen(); }));
   q('#pStatus').addEventListener('change',e=>upd(()=>{ if(e.target.value==='bestaetigt') delete it.status; else it.status=e.target.value; }));
-  q('#pSec').addEventListener('change',e=>upd(()=>{ const s=secById(e.target.value); it.sectionId=s.id; it.row=s.rows; s.rows++; collapsed.delete(s.id); trimAll(); }));
+  if(q('#pSec')) q('#pSec').addEventListener('change',e=>upd(()=>{ const s=secById(e.target.value); withView(VW,()=>{ it.sectionId=s.id; it.row=s.rows; s.rows++; collapsed.delete(s.id); trimAll(); }); }));
   q('#pDup').addEventListener('click',()=>{
-    upd(()=>{ const s=secById(it.sectionId);
-      data.items.forEach(i=>{ if(i.sectionId===s.id && i.row>it.row) i.row++; }); s.rows++;
-      const c=JSON.parse(JSON.stringify(it)); c.id=uid(); delete c.src; c.row=it.row+1; data.items.push(c); ui.sel=c.id; });
+    upd(()=>{ const S=v.sk, R=v.rk, s=secById(it[S]);
+      data.items.forEach(i=>{ if(inView(i,v) && i[S]===s.id && i[R]>it[R]) i[R]++; }); s.rows++;
+      const c=JSON.parse(JSON.stringify(it)); c.id=uid(); delete c.src; c[R]=it[R]+1; data.items.push(c); ui.sel=c.id; placeBoth(c); });
     itemPop.classList.remove('open');
   });
   q('#pDel').addEventListener('click',()=>deleteItem(id));
@@ -927,6 +1448,11 @@ function deleteItem(id){
   data.items=data.items.filter(i=>i.id!==id);
   data.links=data.links.filter(l=>l.from!==id && l.to!==id);
   ui.sel=null; closeAll(true); commit();
+}
+function newOwner(name){
+  const used=new Set(data.owners.map(o=>o.color));
+  const free=Object.keys(PALETTE).filter(k=>k!=='hellgelb').find(k=>!used.has(k))||'grau';
+  const o={id:uid(),name,color:free}; data.owners.push(o); return o;
 }
 
 /* Owner / Thema verwalten */
@@ -969,8 +1495,9 @@ btnOwn.onclick=e=>{ const open=ownPop.classList.contains('open'); closeAll(); if
 const secMenu=document.getElementById('secMenu');
 function openSecMenu(sec,ev){
   closeAll(true);
+  const v=V, fr=v===VR;
   const sib=kids(sec.parentId||null), idx=sib.indexOf(sec), top=!sec.parentId;
-  const n=descendantItems(sec).length, empty=Array.from({length:sec.rows},(_,r)=>r).filter(r=>!data.items.some(i=>i.sectionId===sec.id&&i.row===r)).length;
+  const n=descendantItems(sec).length, empty=Array.from({length:sec.rows},(_,r)=>r).filter(r=>!data.items.some(i=>inView(i)&&i[V.sk]===sec.id&&i[V.rk]===r)).length;
   const entries=[
     ['Umbenennen',()=>{ const o=L.out.find(o=>o.kind==='band'&&o.sec===sec); renameSection(sec,o); }],
     ['Farbe …',ev=>pickColor({x:ev.clientX-12,y:ev.clientY-12},sec.color||null,k=>{ snap(); if(k) sec.color=k; else delete sec.color; commit(); },true)],
@@ -984,9 +1511,16 @@ function openSecMenu(sec,ev){
     ['Nach unten',()=>{ snap(); swapOrder(sib,idx,idx+1); commit(); },idx>=sib.length-1],
     '-',
     ['Löschen …',()=>{
-      const subs=subtree(sec).length-1;
-      if(!confirm(`„${sec.title}“ löschen?`+(subs?`\n${subs} Unterabschnitt(e)`:'')+(n?`\n${n} Vorgang/Vorgänge werden mitgelöscht.`:''))) return;
-      snap(); const ids=new Set(subtree(sec).map(s=>s.id)), itemIds=new Set(descendantItems(sec).map(i=>i.id));
+      const subs=subtree(sec).length-1, its=descendantItems(sec);
+      if(fr){   // Rahmenplan: Termine, die nur hier stehen, werden gelöscht; Termine aus dem Wochenplan verlieren nur das Häkchen
+        const only=its.filter(i=>i.wk===false), both=its.length-only.length;
+        if(!confirm(`„${sec.title}“ im Rahmenplan löschen?`+(subs?`\n${subs} Unterabschnitt(e)`:'')+(only.length?`\n${only.length} Termin(e), die nur im Rahmenplan stehen, werden gelöscht.`:'')+(both?`\n${both} Termin(e) bleiben im Wochenplan und sind dann keine Rahmentermine mehr.`:''))) return;
+        snap(); const ids=new Set(subtree(sec).map(s=>s.id)), del=new Set(only.map(i=>i.id));
+        its.forEach(i=>{ if(!del.has(i.id)){ delete i.rt; delete i.fSec; delete i.fRow; delete i.lock; } });
+        data.frame.sections=data.frame.sections.filter(s=>!ids.has(s.id)); data.items=data.items.filter(i=>!del.has(i.id)); commit(); return;
+      }
+      if(!confirm(`„${sec.title}“ löschen?`+(subs?`\n${subs} Unterabschnitt(e)`:'')+(n?`\n${n} Vorgang/Vorgänge werden mitgelöscht`+(its.some(i=>i.rt)?' (auch im Rahmenplan)':'')+'.':''))) return;
+      snap(); const ids=new Set(subtree(sec).map(s=>s.id)), itemIds=new Set(its.map(i=>i.id));
       data.sections=data.sections.filter(s=>!ids.has(s.id)); data.items=data.items.filter(i=>!itemIds.has(i.id));
       data.links=data.links.filter(l=>!itemIds.has(l.from)&&!itemIds.has(l.to)); commit(); }],
   ].filter(Boolean);
@@ -994,12 +1528,108 @@ function openSecMenu(sec,ev){
   for(const en of entries){
     if(en==='-'){ secMenu.appendChild(document.createElement('hr')); continue; }
     const dv=document.createElement('div'); dv.textContent=en[0]; if(en[2]) dv.className='dis';
-    dv.onclick=ev=>{ secMenu.classList.remove('open'); en[1](ev); };
+    dv.onclick=ev=>{ secMenu.classList.remove('open'); useView(v); en[1](ev); };
     secMenu.appendChild(dv);
   }
   placePop(secMenu,ev.clientX,ev.clientY);
 }
-function renameNew(s){ const o=L.out.find(o=>o.kind==='band'&&o.sec===s); if(o) renameSection(s,o); }
+function addSection(parentId,title,order){
+  const sib=kids(parentId);
+  const s={id:uid(),title,order:order??((sib.length?sib[sib.length-1].order:0)+1),rows:1};
+  if(parentId) s.parentId=parentId;
+  V.secs().push(s);
+  kids(parentId).forEach((x,i)=>x.order=i+1);
+  return s;
+}
+function renameNew(s){
+  useView(data.frame&&data.frame.sections.includes(s)?VR:VW);
+  const o=L&&L.out.find(o=>o.kind==='band'&&o.sec===s); if(o) renameSection(s,o);
+}
+function swapOrder(sib,a,b){ sib.forEach((x,i)=>x.order=i+1); [sib[a].order,sib[b].order]=[sib[b].order,sib[a].order]; }
+function compactRows(sec){
+  const S=V.sk, R=V.rk, mine=i=>inView(i)&&i[S]===sec.id;
+  const used=[...new Set(data.items.filter(mine).map(i=>i[R]))].sort((a,b)=>a-b);
+  const map=new Map(used.map((r,i)=>[r,i]));
+  data.items.forEach(i=>{ if(mine(i)) i[R]=map.get(i[R]); });
+  sec.rows=used.length;
+}
+document.getElementById('btnSec').onclick=()=>{ useView(VW); snap(); const s=addSection(null,'Neuer Abschnitt'); commit(); renameNew(s); };
+
+/* ================= Rahmenterminplan: Steuerleiste, Kategorien ================= */
+/* Rahmentermine ohne gültigen Platz (z. B. nach Löschen eines Abschnitts) bekommen einen */
+function fixFrameRefs(){
+  let ch=false;
+  for(const it of data.items){
+    if(!it.rt) continue;
+    if(!data.frame.sections.some(s=>s.id===it.fSec)){
+      let s=frameSecFor(it); if(!s) s=addSection(null,'Rahmentermine');
+      placeFirstIn(VR,it,s); ch=true;
+    }
+  }
+  return ch;
+}
+const btnRahmen=document.getElementById('btnRahmen');
+function rahmenLabel(){ btnRahmen.textContent=(frameOn()?'☑':'☐')+' Rahmenterminplan'; }
+btnRahmen.onclick=()=>{
+  snap(); if(!data.frame) initFrame(); else data.frame.on=!data.frame.on; closeAll(); commit();
+  if(frameOn()) document.getElementById('rplan').scrollIntoView({block:'nearest',behavior:'smooth'});
+};
+function newCat(name){
+  const used=new Set(data.frame.cats.map(c=>c.color));
+  const free=Object.keys(PALETTE).filter(k=>k!=='weiss').find(k=>!used.has(k))||'grau';
+  const c={id:uid(),name,color:free}; data.frame.cats.push(c); return c;
+}
+const fmtMonth=s=>{ const [y,m]=s.split('-').map(Number); return MON_L[m-1]+' '+y; };
+function frameEndLabel(){ const f=data.frame, [y,m]=f.start.split('-').map(Number), e=new Date(Date.UTC(y,m-2+f.months,1)); return MON_L[e.getUTCMonth()]+' '+e.getUTCFullYear(); }
+function frameLegend(){
+  const its=data.items.filter(i=>i.rt), used=new Set(its.map(i=>i.cat));
+  const out=data.frame.cats.filter(c=>used.has(c.id)).map(c=>({c:PALETTE[c.color][1],t:c.name}));
+  if(its.some(i=>!i.cat||!catById(i.cat))) out.push({c:R_NONE,t:'ohne Kategorie'});
+  if(its.some(i=>i.lock)) out.push({c:null,t:'🔒 gesperrt'});
+  return out;
+}
+function renderFrameCtl(){
+  const f=data.frame, c=document.getElementById('rctl');
+  c.innerHTML=`<b>Rahmenterminplan</b>
+    <span class="rs" style="display:contents">
+      <label>Beginn <input type="month" id="rStart" value="${f.start}"></label>
+      <label>Dauer <select id="rMon">${Array.from({length:19},(_,i)=>i+6).map(n=>`<option value="${n}"${n===f.months?' selected':''}>${n} Monate</option>`).join('')}</select></label>
+      <button class="btn" id="rSec">＋ Abschnitt</button>
+      <button class="btn" id="rCats">Kategorien ▾</button>
+      <span class="hint" style="margin-left:0">Rahmentermine: im Vorgangsfenster „Rahmentermin“ anhaken · hier ziehen = neuer Rahmentermin</span>
+    </span>
+    <span class="rp" style="gap:8px;align-items:center">${esc(fmtMonth(f.start))} – ${esc(frameEndLabel())}</span>
+    <span class="rp lgr">${frameLegend().map(l=>l.c?`<span><i style="background:${l.c}"></i>${esc(l.t)}</span>`:`<span>${esc(l.t)}</span>`).join('')}</span>`;
+  const q=s=>c.querySelector(s);
+  q('#rStart').onchange=e=>{ if(!/^\d{4}-\d{2}$/.test(e.target.value)) return; snap(); f.start=e.target.value; commit(); };
+  q('#rMon').onchange=e=>{ snap(); f.months=+e.target.value; commit(); };
+  q('#rSec').onclick=()=>{ useView(VR); snap(); const s=addSection(null,'Neuer Abschnitt'); commit(); renameNew(s); };
+  q('#rCats').onclick=e=>{ const open=catPop.classList.contains('open'); closeAll(); if(!open){ renderCatPop(); placeUnder(catPop,q('#rCats')); } e.stopPropagation(); };
+}
+const catPop=document.getElementById('catPop');
+function renderCatPop(){
+  const f=data.frame;
+  catPop.innerHTML=`<div style="font-weight:600;margin-bottom:8px">Kategorien im Rahmenplan</div><div class="ol"></div>
+    <div class="foot"><span>Farbe gilt nur im Rahmenplan · ohne: graublau</span><button class="btn" id="cNew">＋ Neu</button></div>`;
+  const ol=catPop.querySelector('.ol');
+  if(!f.cats.length) ol.innerHTML='<div style="color:#6b7684;font-size:12px">Noch keine Kategorien.</div>';
+  f.cats.forEach((c,idx)=>{
+    const n=data.items.filter(i=>i.rt&&i.cat===c.id).length;
+    const r=document.createElement('div'); r.className='r';
+    r.innerHTML=`<span class="sw" style="background:${PALETTE[c.color][1]}" title="Farbe wählen"></span><input value="${esc(c.name)}"><span class="cnt">${n} Term.</span>
+      <button class="btn" title="Nach oben"${idx?'':' disabled'}>▲</button><button class="btn danger" title="Löschen">✕</button>`;
+    const [up,del]=r.querySelectorAll('button');
+    r.querySelector('.sw').onclick=e=>pickColor(e.target,c.color,k=>{ snap(); c.color=k; commit(); renderCatPop(); });
+    r.querySelector('input').onchange=e=>{ const v=e.target.value.trim(); if(!v) return; snap(); c.name=v; commit(); };
+    up.onclick=()=>{ snap(); f.cats.splice(idx,1); f.cats.splice(idx-1,0,c); commit(); renderCatPop(); };
+    del.onclick=()=>{
+      if(n && !confirm(`Kategorie „${c.name}“ löschen? ${n} Termin(e) werden graublau.`)) return;
+      snap(); f.cats=f.cats.filter(x=>x!==c); data.items.forEach(i=>{ if(i.cat===c.id) delete i.cat; }); commit(); renderCatPop();
+    };
+    ol.appendChild(r);
+  });
+  catPop.querySelector('#cNew').onclick=()=>{ snap(); newCat('Neue Kategorie'); commit(); renderCatPop(); const ins=catPop.querySelectorAll('.ol input'); ins[ins.length-1].select(); };
+}
 
 /* ================= Steuerung ================= */
 function render(){
@@ -1008,14 +1638,25 @@ function render(){
   WD = data.workdays===5 ? 5 : 6;
   T=Math.max(Tmin,Math.min(40,Math.floor(avail/(9*WD))));   // 5 Wochen tagesscharf + 8 halbe Wochen = 9 volle Wochenbreiten
   document.getElementById('selWd').value=String(WD);
-  axis=buildAxis();
+  useView(VW);
+  axis=VW.axis=buildAxis();
   holMap=buildHolidays(axis.m0,addDays(axis.m0,13*7));
   ferMap=buildFerien(axis.m0,addDays(axis.m0,13*7-1));
-  ferLabel(); offLabel();
+  ferLabel(); offLabel(); rahmenLabel();
+  let ch=!ui.drag && sortOutVisible();
   const tEl=document.getElementById('title');
   if(document.activeElement!==tEl) tEl.textContent=data.title;
   document.title=data.title+' – Terminplan';
   renderHead(); renderBody();
+  const rp=document.getElementById('rplan'); rp.hidden=!frameOn();
+  if(frameOn()){
+    VR.axis=buildFrameAxis(VW.axis.total); useView(VR);
+    if(!ui.drag) ch=fixFrameRefs()||ch;
+    if(!ui.drag) ch=sortOutVisible()||ch;
+    renderFrameCtl(); renderFrameHead(); renderBody();
+    useView(VW);
+  }
+  if(ch) save();
   if(PB.forId!==curId){ PB.forId=curId; PB.stand=null; PB.w=null; PB.file=false; PB.sel.clear(); pbLabel(0); if(data.board||PB.open) pbLoad(); }
   pbShow();
 }
@@ -1044,7 +1685,7 @@ blLabel();
 const btnOff=document.getElementById('btnOff'), offPop=document.getElementById('offPop');
 function offItems(){
   const L1=[],R1=[];
-  for(const it of data.items){ const g=geom(it); if(g.off) (g.off==='L'?L1:R1).push(it); }
+  for(const it of data.items){ if(it.wk===false) continue; const g=geom(it); if(g.off) (g.off==='L'?L1:R1).push(it); }
   const k=it=>it.type==='milestone'?it.date:it.start;
   L1.sort((a,b)=>k(b)<k(a)?-1:1); R1.sort((a,b)=>k(a)<k(b)?-1:1);
   return {L:L1,R:R1};
@@ -1055,6 +1696,7 @@ function offLabel(){
   btnOff.textContent=(o.L.length?'◀ '+o.L.length+' ':'')+'Außerhalb'+(o.R.length?' '+o.R.length+' ▶':'')+' ▾';
   btnOff.title=n+' Vorgang/Vorgänge liegen außerhalb des sichtbaren Zeitraums – Liste öffnen';
 }
+function secPath(id){ const s=secById(id); if(!s) return ''; return s.parentId?secPath(s.parentId)+' › '+s.title:s.title; }
 btnOff.onclick=e=>{
   const open=offPop.classList.contains('open'); closeAll(); e.stopPropagation(); if(open) return;
   const o=offItems(), row=it=>`<div class="mi" data-id="${it.id}"><span class="t">${esc(it.label||'(ohne Text)')} <small>· ${esc(secPath(it.sectionId))}</small></span><small>${itemDates(it)}</small></div>`;
@@ -1097,6 +1739,7 @@ document.addEventListener('keydown',e=>{
 
 /* ================= Projekt-Menü, Export/Import ================= */
 const projPop=document.getElementById('projPop'), btnProj=document.getElementById('btnProj');
+const safeName = s => (s||'Terminplan').replace(/[\\/:*?"<>|]+/g,'_').trim();
 function download(blob,name){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
   document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
@@ -1165,15 +1808,203 @@ window.addEventListener('storage',e=>{
 });
 window.addEventListener('hashchange',()=>{ const id=projFromHash(); if(id && id!==curId){ closeAll(); openProject(id); syncBL(); render(); } });
 
+/* ================= Aufgaben aus dem Protokoll-Board =================
+   Nur lesend: Der Terminplan liest die Board-Daten (IndexedDB „protokollboard“ im selben Browser) oder eine .board.json-Datei.
+   data.board = {id,name,sid} (gewähltes Board, je Projekt) · item.src = {b,card,due,owner,done,label,todo,text} = Stand bei der Übernahme */
+const PB={w:null,list:[],file:false,err:'',forId:null,open:false,sel:new Set(),target:null,seq:0};
 const btnPB=document.getElementById('btnPB'), pbPanel=document.getElementById('pbPanel');
 
-document.getElementById('btnSec').onclick=()=>{ snap(); const s=addSection(null,'Neuer Abschnitt'); commit(); renameNew(s); };
+/* Kartentext verstehen – wie im Board (splitTopic, sentences, parse) */
+const PB_ABBR=/^(Hr|Fr|Dr|Nr|ca|bzw|ggf|evtl|inkl|zzgl|z\.B|u\.a|d\.h|s\.o|s\.u|o\.ä|Str|Tel|vgl|usw|etc|Abs|Abschn|Kap|Pos|Prof|Dipl|Ing|Mio|Mrd|Tsd|lt|gem|bspw|max|min|ggü|Std|Min|Jan|Feb|Mrz|Apr|Jun|Jul|Aug|Sep|Sept|Okt|Nov|Dez|techn|kaufm|kfm|allg|bzgl|betr|gepl|vorauss|voraussichtl|erforderl|ehem|jew|entspr|insb|insbes|sog|ggfs|mtl|jährl|tägl|wöchentl|monatl|zzt|zz|Anl|Ang|Abt|Abtlg|Fa|Proj|Az|Mitarb|Pers|Verw|vorh|vorl|zw|zust|org|öffentl|priv|Hrsg|Bd|St|u\.U|z\.T|z\.Zt|i\.d\.R|o\.g|u\.g|i\.A|i\.V)\.$/i;
+const PB_ABBR2=/^[a-zäöüß]{2,}(chn|tl|gl|fm|rl|lg|tlg|chtl)\.$/;
+const PB_START=/^(Der|Die|Das|Den|Dem|Ein|Eine|Es|Er|Sie|Wir|Man|Dazu|Danach|Daher|Außerdem|Zudem|Anschließend|Bis|Am|Im|Ab|Hierzu|Herrn?|Frau|Hr\.|Fr\.|Dr\.)(?![\p{L}])/u;
+const PB_INFO=/(?:^|[\s.;,:–—-])\(?nur\s+info\)?[.!]?\s*$/i;
+function pbSentences(t){
+  const out=[];
+  String(t).split(/\n+/).forEach(line=>{
+    let start=0, m; const re=/[.!?](?=\s+[A-ZÄÖÜ„"(\[\d])/g;
+    while((m=re.exec(line))){
+      const before=line.slice(start,m.index+1), lw=(before.match(/(\S+)$/)||['',''])[1], next=line.slice(m.index+1).trim();
+      if(PB_ABBR.test(lw)||PB_ABBR2.test(lw)) continue;
+      if((/^[A-ZÄÖÜa-z]\.$/.test(lw)||/^\(?\d{1,2}\.(\d{1,2}\.)?$/.test(lw)) && !PB_START.test(next)) continue;
+      out.push(before.trim()); start=m.index+1;
+    }
+    const rest=line.slice(start).trim(); if(rest) out.push(rest);
+  });
+  return out;
+}
+function pbParse(c){
+  const text=String(c.text||'').replace(/⟦[gnrb]:/g,'').replace(/⟧/g,'').trim();
+  let topic='', body=text;
+  const m=text.match(/^([^:\n]{1,60}?):\s*([\s\S]*)$/);
+  if(m){ const tp=m[1].trim(); if(tp && tp.split(/\s+/).length<=6 && !(/\d$/.test(tp)&&/^\d/.test(m[2])) && !/^(Owner|Verantwortlich|Zuständig)$/i.test(tp)){ topic=tp; body=m[2].trim(); } }
+  if(PB_INFO.test(body)) return {info:true};
+  const ss=pbSentences(body);
+  const todo = ss.length>=2 ? ss[ss.length-1] : (ss.length===1&&(c.owner||c.due) ? ss[0] : '');
+  return {topic,todo,text,info:false};
+}
+const pbCut=(s,n)=>s.length>n ? s.slice(0,n).replace(/\s+\S*$/,'')+' …' : s;
 
+/* Balkentext: wie die Action in den Next Steps des Boards (Termin und Owner weg, Satz im Infinitiv),
+   danach noch knapper: Nebensatz, Klammern, Füllwörter und Artikel am Anfang weg. Regeln aus dem Board übernommen –
+   ändert sich dort cutDate/cutOwner, hier mitziehen. */
+const PB_MON='januar|jänner|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|jän|feb|mär|mrz|apr|jun|jul|aug|sept|sep|okt|nov|dez';
+const PB_CUT_RE=(()=>{
+  const prep='(?:bis\\s+(?:spätestens\\s+)?(?:zum|zur|am|ende|anfang|mitte|in)?|spätestens\\s+(?:am|zum|zur|bis|in)?|am|zum|zur|in|ab)';
+  const dt=['\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\d{4}|\\d{2})?(?!\\d)',`\\d{1,2}\\.?\\s+(?:${PB_MON})\\.?(?:\\s+\\d{4})?`,'kw\\s?\\d{1,2}(?:\\s?\\/\\s?\\d{2,4})?',
+    `(?:anfang|mitte|ende)\\s+(?:${PB_MON})(?:\\s+\\d{4})?`,'übermorgen|morgen|heute',
+    '(?:(?:nächste[nmr]?|kommende[nmr]?|übernächste[nmr]?)\\s+)?(?:sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag)',
+    '(?:(?:anfang|mitte|ende)\\s+)?(?:der\\s+)?(?:nächsten|nächste|kommenden|kommende|übernächsten|übernächste)\\s+woche',
+    'ende\\s+(?:der|dieser)\\s+woche|diese[rn]?\\s+woche|wochenende','monatsende|ende\\s+(?:des|dieses)\\s+monats|(?:ende\\s+)?(?:des\\s+)?(?:nächsten|kommenden)\\s+monats|nächsten\\s+monat',
+    '(?:\\d+|eine[mnr]?|ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)\\s+(?:tag|tagen|woche|wochen|monat|monaten)',
+    '(?:(?:der|dem)\\s+)?(?:nächste[nmr]?|kommende[nmr]?|folgende[nmr]?)\\s+(?:besprechung|termin|sitzung|jour[\\s-]?fixe|jf|runde|baubesprechung|projektbesprechung|treffen)'].join('|');
+  return new RegExp(`(?<![\\p{L}\\d])(?:${prep}\\s*)?(?:${dt})(?![\\p{L}\\d])`,'giu');   // anders als im Board: jede Terminangabe, auch ohne Präposition
+})();
+const pbTidy=s=>s.replace(/\s{2,}/g,' ').replace(/\s+([,.;:!?)])/g,'$1').replace(/\(\s*\)/g,'').replace(/,\s*(?=[,.;]|$)/g,'').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g,'').trim();
+const pbEscRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function pbVariants(p){
+  const out=new Set(), add=s=>{ s=String(s||'').trim(); if(s.length>=2) out.add(s); };
+  add(p.name); add(p.short);
+  const core=String(p.name||'').replace(/^(Hr\.|Fr\.|Herrn?|Frau|Dr\.)\s+/i,'').trim(); add(core);
+  const ws=core.split(/\s+/).filter(Boolean), firm=/\b(GmbH|AG|KG|mbH|GbR|e\.V\.|Amt|Stadt)\b/.test(core);
+  if(!firm&&ws.length>=2){ const last=ws[ws.length-1]; ['Hr.','Herr','Herrn','Fr.','Frau'].forEach(x=>add(x+' '+last)); if(last.length>=3) add(last);
+    const first=ws[0]; if(first.length>=3&&/^[A-ZÄÖÜ][\p{Ll}\-]+$/u.test(first)) add(first); }
+  else if(!firm&&ws.length===1&&/^(Hr\.|Fr\.|Herrn?|Frau)\s/i.test(p.name||'')) ['Hr.','Herr','Herrn','Fr.','Frau'].forEach(x=>add(x+' '+core));
+  return [...out];
+}
+const PB_IRREG=[['nimmt','nehmen'],['gibt','geben'],['lädt','laden'],['lässt','lassen'],['hält','halten'],['trifft','treffen'],['liest','lesen'],['sieht','sehen'],['spricht','sprechen'],['fährt','fahren'],['trägt','tragen'],['schlägt','schlagen'],['hilft','helfen'],['wirft','werfen'],['empfiehlt','empfehlen'],['misst','messen'],['vergisst','vergessen'],['weiß','wissen'],['tritt','treten'],['bricht','brechen'],['stößt','stoßen'],['fällt','fallen'],['läuft','laufen'],['wäscht','waschen'],['schläft','schlafen'],['brät','braten'],['rät','raten']];
+const PB_MODAL=/^(wird|werden|soll|sollen|sollte|muss|müssen|kann|können|will|möchte|darf)$/;
+const PB_PARTS=new Set('ab an auf aus bei ein fest mit nach vor zu zurück vorbei weiter bereit dar her hin los frei zusammen durch fort hinzu weg vorab nach fertig klar'.split(' '));
+function pbInf(w){
+  const l=w.toLowerCase();
+  if(l==='hat') return 'haben'; if(l==='ist') return 'sein'; if(l==='tut') return 'tun';
+  for(const [k,v] of PB_IRREG) if(l===k||(l.endsWith(k)&&l.length>k.length+1)) return l.slice(0,l.length-k.length)+v;
+  if(/en$/.test(l)) return l; if(/iert$/.test(l)) return l.slice(0,-1)+'en';
+  if(/[^i]e[lr]t$/.test(l)) return l.slice(0,-1)+'n'; if(/et$/.test(l)) return l.slice(0,-1)+'n'; if(/t$/.test(l)) return l.slice(0,-1)+'en';
+  return '';
+}
+const PB_SUB='dass|damit|die|der|das|den|dem|deren|dessen|welche[rnms]?|wenn|ob|sobald|sodass|so dass|um|weil|nachdem|bevor|falls|sofern|wie|wo|was|da|während|indem|bis|aber|jedoch|zumal|insbesondere|inkl\\.|ggf\\.|sowie|und';
+function pbCutOwner(s,owner,people){
+  s=pbTidy(String(s).replace(/\(?\s*(?:Owner|Verantwortlich|Zuständig)\s*:\s*[^,;()]+\)?/gi,' ').replace(/\s*(?:→|->)\s*[^,;()→]+$/,''));   // „→ Fr. Yilmaz“ am Ende (auch mit Punkt im Namen)
+  const p=owner&&(people||[]).find(x=>pbVariants(x).some(v=>sameName(v,owner)));
+  const names=[...new Set([owner,...(p?pbVariants(p):[])].filter(Boolean))].sort((a,b)=>b.length-a.length);
+  // Owner im Satz, auch zwei Personen („Hr. Meier und Fr. Roth prüfen …“) oder eine Firma
+  const O=names.length?`(?:(?:Herrn?|Frau|Hr\\.|Fr\\.|Dr\\.)\\s+)?(?:${names.map(pbEscRe).join('|')})`:'(?!x)x';
+  const ANY=`(?:${O}|(?:(?:Herrn?|Frau|Hr\\.|Fr\\.|Dr\\.)\\s+)?\\p{Lu}[\\p{L}\\-]+(?:\\s+(?:GmbH|AG|KG|GbR|mbH))?)`;
+  const WHO=`${O}(?:\\s+(?:und|&)\\s+${ANY})?`;
+  let m=s.match(new RegExp(`^${WHO}\\s+(\\p{Ll}[\\p{L}ß]*)(?:\\s+([\\s\\S]*))?$`,'u')), verb, rest;
+  if(m){ verb=m[1]; rest=m[2]||''; }
+  else { m=s.match(new RegExp(`^(\\p{Lu}[\\p{Ll}ß]*)\\s+${WHO}(?:\\s+([\\s\\S]*))?$`,'u')); if(!m) return s; verb=m[1].toLowerCase(); rest=m[2]||''; }
+  let main=rest.replace(/[.!]+$/,'').trim(), out;
+  if(PB_MODAL.test(verb)){ if(!/\p{Ll}+en$/u.test(main.split(/\s+/).pop()||'')) return s; out=main; }
+  else { const inf=pbInf(verb); if(!inf) return s;
+    const ws=main?main.split(/\s+/):[], last=ws[ws.length-1];
+    out=(last&&PB_PARTS.has(last)&&ws.length>1)?[...ws.slice(0,-1),last+inf].join(' '):[...ws,inf].join(' '); }
+  out=pbTidy(out); return out||s;
+}
+function pbShort(s,owner,people){
+  s=String(s||'').replace(/\s*\n\s*/g,' ').trim(); if(!s) return '';
+  const orig=s;
+  s=pbTidy(s.replace(/\([^()]*\)/g,' '));                                        // Klammern
+  { const t=pbTidy(s.replace(PB_CUT_RE,' ')); if(t) s=/^\p{Ll}/u.test(t)&&/^\p{Lu}/u.test(s)?t.charAt(0).toUpperCase()+t.slice(1):t; }   // Termin („Bis Freitag prüft …“ → „Prüft …“)
+  // Nebensatz und Anhängsel nach Komma oder Gedankenstrich („…, damit …“, „… – siehe Anlage“) – vor der Umstellung,
+  // damit das Verb ans Ende des Hauptsatzes kommt. Nicht bei Aufzählungen mit Vorsilbe am Schluss („stimmt Termin, Budget ab“)
+  const endW=(s.replace(/[.!]+$/,'').trim().split(/\s+/).pop()||'');
+  if(!(PB_PARTS.has(endW)&&/,\s/.test(s))){
+    const ci=s.search(new RegExp(`(?:,|\\s[–—-])\\s+(?=(?:${PB_SUB})(?![\\p{L}]))|\\s[–—]\\s|;`,'u')); if(ci>8) s=s.slice(0,ci);
+  }
+  if(owner) s=pbCutOwner(s,owner,people);                                           // Owner, Infinitiv
+  // Füllwörter
+  s=s.replace(/(?<![\p{L}])(?:noch\s+einmal|bitte|noch|nochmals|nochmal|erneut|zeitnah|umgehend|kurzfristig|schnellstmöglich|schnellstens|möglichst|ggf\.|ggfs\.|gegebenenfalls|evtl\.|eventuell|jeweils|auch|bereits|schon|dann|nun|jetzt|entsprechend|final|abschließend|zunächst|vorab)(?![\p{L}.])/giu,' ');
+  s=pbTidy(s).replace(/[.!]+$/,'');
+  s=s.replace(/^(?:es\s+)?(?:wird|werden|soll|sollen|muss|müssen)\s+(\S[\s\S]*?)\s+(\p{Ll}+(?:en|t))(?:\s+werden)?$/iu,'$1 $2');   // „Soll die Liste ergänzen“
+  // „Die Spielflächen sind mit dem Amt abzustimmen“ / „… ist zu prüfen“ → „Spielflächen mit dem Amt abstimmen“
+  s=s.replace(/^(.+?)\s+(?:ist|sind)\s+(?:(.+?)\s+)?(?:zu\s+(\p{Ll}+en)|(\p{Ll}+?)zu(\p{Ll}+en))$/u,(m,a,b,v,pre,v2)=>(v||PB_PARTS.has(pre))?[a,b,v||pre+v2].filter(Boolean).join(' '):m);
+  s=s.replace(/^(?:[Dd](?:er|ie|as|en|em|es)|[Ee]in(?:e|en|em|er)?)\s+(?=\p{Lu})/u,'');   // Artikel am Anfang, nur vor einem Hauptwort („Das überarbeitete Angebot“ bleibt)
+  s=pbTidy(s); if(!s) s=pbTidy(orig);
+  s=s.charAt(0).toUpperCase()+s.slice(1);
+  return pbCut(s,50);
+}
+/* Alle Aufgaben eines Boards: [{id,sid,series,rub,label,todo,text,owner,due,done}] in Board-Reihenfolge */
+function pbTasks(w){
+  const out=[];
+  for(const s of (w&&w.series)||[]){
+    const ids=[...new Set([...(s.cols||[]).flat(),...Object.keys(s.rubrics||{})])];
+    for(const rid of ids){
+      const r=s.rubrics[rid]; if(!r) continue;
+      for(const cid of r.cards||[]){
+        const c=s.cards&&s.cards[cid]; if(!c) continue;
+        const p=pbParse(c); if(p.info||!(p.todo||c.owner||c.due)) continue;
+        const due=/^\d{4}-\d{2}-\d{2}$/.test(c.due||'')?c.due:'';
+        out.push({id:c.id,sid:s.id,series:s.title||'Ohne Titel',rub:r.name||'Ohne Rubrik',label:pbShort(p.todo,(c.owner||'').trim(),s.people)||p.topic||pbCut(p.text,50),
+          todo:p.todo,text:p.text,owner:(c.owner||'').trim(),due,done:!!c.done});
+      }
+    }
+  }
+  return out;
+}
+
+/* Lesen aus dem Browser-Speicher des Boards. Gibt es ihn nicht, wird nichts angelegt. */
+function pbRead(keys){
+  return new Promise((res,rej)=>{
+    let r, missing=false; try{ r=indexedDB.open('protokollboard'); }catch(e){ rej(e); return; }
+    r.onupgradeneeded=()=>{ missing=true; r.transaction.abort(); };
+    r.onerror=e=>{ e.preventDefault(); missing?res(null):rej(r.error); };
+    r.onsuccess=()=>{
+      const db=r.result; db.onversionchange=()=>db.close();
+      try{
+        const t=db.transaction('kv'), st=t.objectStore('kv'), out={};
+        keys.forEach(k=>{ const q=st.get(k); q.onsuccess=()=>{ out[k]=q.result??null; }; });
+        t.oncomplete=()=>{ db.close(); res(out); }; t.onerror=()=>{ db.close(); rej(t.error); };
+      }catch(e){ db.close(); rej(e); }
+    };
+  });
+}
+async function pbLoad(){
+  const seq=++PB.seq, sel=data.board, pid=curId;
+  if(PB.file && PB.w && sel && sel.id===PB.w.id){ pbShow(); return; }       // Stand aus einer Datei: erst mit neuer Datei aktualisieren
+  let list=[], w=null, err='';
+  try{
+    const o=await pbRead(['pb:projects'].concat(sel?['pb:w:'+sel.id]:[]));
+    list=(o&&o['pb:projects'])||[]; w=sel&&o?o['pb:w:'+sel.id]:null;
+  }catch(e){ err=(e&&e.message)||String(e); }
+  if(seq!==PB.seq || pid!==curId) return;                                    // inzwischen überholt
+  const stand=JSON.stringify([pid,sel&&sel.id,list,w,err]); if(stand===PB.stand && !PB.file) return;   // nichts Neues: Liste nicht neu aufbauen
+  PB.stand=stand; PB.list=list; PB.w=w; PB.err=err; PB.file=false; pbShow();
+}
+function pbLinked(){ const m=new Map(); if(data.board) data.items.forEach(i=>{ if(i.src&&i.src.b===data.board.id&&!m.has(i.src.card)) m.set(i.src.card,i); }); return m; }
+const pbSrc=t=>({b:PB.w.id,card:t.id,due:t.due,owner:t.owner,done:t.done,label:t.label,todo:t.todo,text:t.text});
+const pbOwnerName=it=>{ const o=it.ownerId&&ownerById(it.ownerId); return o?o.name:''; };
+const sameName=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+
+/* Abweichungen: im Board seit der Übernahme geändert und im Plan noch nicht so eingetragen */
+function pbChanges(){
+  if(!PB.w||!data.board||PB.w.id!==data.board.id) return [];
+  const byCard=new Map(pbTasks(PB.w).map(t=>[t.id,t])), raw=new Set(PB.w.series.flatMap(s=>Object.keys(s.cards||{}))), out=[];
+  for(const it of data.items){
+    const s=it.src; if(!s||s.b!==PB.w.id) continue;
+    const t=byCard.get(s.card);
+    if(!t){ if(!s.gone && statusOf(it)!=='erledigt') out.push({it,gone:true,noTask:raw.has(s.card)}); continue; }
+    const d=[];
+    if(t.due!==s.due && t.due!==iso(endDate(it))) d.push(['Termin',fmtY(endDate(it)),t.due?fmtY(D(t.due)):'kein Termin mehr']);
+    if(!sameName(t.owner,s.owner) && !sameName(t.owner,pbOwnerName(it))) d.push(['Owner',pbOwnerName(it)||'ohne',t.owner||'ohne']);
+    if(t.done!==s.done && t.done!==(statusOf(it)==='erledigt')) d.push(['Status',STATUS[statusOf(it)][0],t.done?'Erledigt':'wieder offen']);
+    if(t.label!==s.label && t.label!==it.label) d.push(['Text',it.label||'(ohne Text)',t.label]);
+    if(t.todo!==s.todo) d.push(['To-do',s.todo||'–',t.todo||'–']);
+    if(d.length) out.push({it,t,d});
+  }
+  return out;
+}
+function pbSetOwner(it,name){
+  if(!name){ delete it.ownerId; return; }
+  it.ownerId=(data.owners.find(o=>sameName(o.name,name))||newOwner(name)).id;
+}
 function pbApply(ch){
   const {it,t}=ch, s=it.src; snap();
   if(ch.gone){ it.status='erledigt'; s.gone=true; }
   else{
-    if(t.due!==s.due && t.due){
+    if(t.due!==s.due && t.due && it.lock){ alert(`„${it.label}“ ist gesperrt – der Termin bleibt unverändert. Owner, Status und Text werden übernommen.`); }
+    else if(t.due!==s.due && t.due){
       if(it.type==='milestone') it.date=t.due;
       else{ const len=wdBetween(D(it.start),D(it.end)); it.end=t.due; it.start=iso(addWd(D(t.due),-len)); }   // Länge bleibt
     }
@@ -1182,10 +2013,18 @@ function pbApply(ch){
     if(t.label!==s.label) it.label=t.label;
     it.src=pbSrc(t);
   }
-  place(it); commit();
+  placeBoth(it); commit();
 }
 function pbIgnore(ch){ snap(); if(ch.gone) ch.it.src.gone=true; else ch.it.src=pbSrc(ch.t); commit(); }
 
+/* Übernehmen: Balken von einer Arbeitswoche, der am Termin endet (oder ab der Stelle, an der losgelassen wurde) */
+function pbItem(t,start){
+  const it={id:uid(),sectionId:null,row:0,type:'bar',label:t.label,src:pbSrc(t)};
+  if(start){ it.start=iso(start); it.end=iso(addWd(start,WD-1)); }
+  else{ it.end=t.due; it.start=iso(addWd(D(t.due),-(WD-1))); }
+  if(t.owner) pbSetOwner(it,t.owner);
+  return it;
+}
 function placeFirst(it,sec){   // erste Zeile des Abschnitts mit Platz, sonst neue Zeile am Ende
   it.sectionId=sec.id;
   for(it.row=0; it.row<sec.rows; it.row++) if(!data.items.some(o=>o!==it&&o.sectionId===sec.id&&o.row===it.row&&collides(it,o))) return;
@@ -1274,6 +2113,7 @@ function pbDrag(e,t,onClick){
   const x0=e.clientX, y0=e.clientY, scr=document.getElementById('scroller'); let ghost=null, mark=null, hit=null;
   const clear=()=>{ if(mark) mark.remove(); mark=null; };
   function move(ev){
+    useView(VW);   // Board-Aufgaben kommen in den Wochenplan
     if(!ghost){ if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<4) return;
       ghost=document.createElement('div'); ghost.className='pbghost'; document.body.appendChild(ghost); }
     ghost.style.left=ev.clientX+12+'px'; ghost.style.top=ev.clientY+14+'px';
@@ -1343,22 +2183,40 @@ function standLine(){ return 'Stand: '+fmtY(stichtag)+' · Erstellt: '+fmtY(toda
 function buildPrintHead(){
   const ph=document.getElementById('printHead');
   ph.innerHTML=`<h2>${esc(data.title)} – Terminplan</h2><div class="meta">${standLine()}</div>`+
-    legendRows().map(row=>'<div class="lg">'+row.map(l=>l.k==='fill'?`<span><i style="background:${l.c}"></i>${esc(l.t)}</span>`
+    legendRows().map(row=>'<div class="lg lgw">'+row.map(l=>l.k==='fill'?`<span><i style="background:${l.c}"></i>${esc(l.t)}</span>`
       :`<span style="color:${l.c}">${esc(l.t)}</span>`).join('')+'</div>').join('');
 }
 function setPrinting(on){ ui.printing=on; if(on){ closeAll(); } render(); }
 window.addEventListener('beforeprint',()=>{ buildPrintHead(); setPrinting(true); });
-window.addEventListener('afterprint',()=>setPrinting(false));
-document.getElementById('btnPrint').onclick=()=>window.print();
+window.addEventListener('afterprint',()=>{ document.body.classList.remove('pOnlyW','pOnlyR'); setPrinting(false); });
+/* Mit Rahmenplan: erst fragen, was ausgegeben wird */
+const outPop=document.getElementById('outPop');
+let outWhat='both';
+function askOutput(btn,go){
+  if(!frameOn()){ outWhat='w'; go(); return; }
+  const open=outPop.classList.contains('open'); closeAll(); if(open) return;
+  outPop.innerHTML=`<div style="font-weight:600;margin-bottom:6px">${btn.id==='btnPng'?'Bild speichern':'Drucken'}</div>
+    <label><input type="radio" name="ow" value="both"${outWhat==='both'?' checked':''}> Beide Pläne untereinander</label>
+    <label><input type="radio" name="ow" value="w"${outWhat==='w'?' checked':''}> Nur 4+8-Wochenplan</label>
+    <label><input type="radio" name="ow" value="r"${outWhat==='r'?' checked':''}> Nur Rahmenterminplan</label>
+    <div class="foot"><span></span><button class="btn pri" id="owGo">${btn.id==='btnPng'?'Bild speichern':'Drucken …'}</button></div>`;
+  outPop.querySelector('#owGo').onclick=()=>{ outWhat=outPop.querySelector('[name=ow]:checked').value; outPop.classList.remove('open'); go(); };
+  placeUnder(outPop,btn);
+}
+document.getElementById('btnPrint').onclick=e=>askOutput(e.currentTarget,()=>{
+  document.body.classList.toggle('pOnlyW',outWhat==='w'); document.body.classList.toggle('pOnlyR',outWhat==='r');
+  window.print();
+});
 
 async function exportPng(){
   setPrinting(true);
   try{
-    const W=axis.total+MS_MARGIN, head=document.querySelector('#head svg'), body=document.querySelector('#body svg');
-    const BH=+body.getAttribute('height');
+    const wW=outWhat!=='r', wR=outWhat!=='w'&&frameOn();
+    const W=VW.axis.total+MS_MARGIN, head=document.querySelector('#head svg'), body=document.querySelector('#body svg');
+    const BH=wW?+body.getAttribute('height'):0;
     // Legende (unter dem Titel, wie im Druck) vorab anordnen
     const pos=[]; let ly=-20;
-    for(const row of legendRows()){      // jede Legendenzeile beginnt neu (bei Überbreite Umbruch)
+    for(const row of wW?legendRows():[]){      // jede Legendenzeile beginnt neu (bei Überbreite Umbruch)
       let lx=0; ly+=20;
       for(const l of row){
         const w=(l.k==='text'?0:22)+tw(l.t)+18;
@@ -1366,13 +2224,28 @@ async function exportPng(){
         pos.push({l,x:lx,y:ly}); lx+=w;
       }
     }
-    const LEG=52, TOP=LEG+ly+30, H=TOP+HEAD_H+1+BH+12;
+    // Rahmenplan: Titelzeile mit Zeitraum und Kategorien
+    const rpos=[]; let rly=0;
+    if(wR){ let lx=0; for(const l of frameLegend()){ const w=(l.c?22:0)+tw(l.t)+18; if(lx+w>W&&lx>0){ lx=0; rly+=20; } rpos.push({l,x:lx,y:rly}); lx+=w; } }
+    const rh=wR?document.querySelector('#rhead svg'):null, rb=wR?document.querySelector('#rbody svg'):null;
+    const RTIT=wR?40+rly+(rpos.length?20:0):0, RH=wR?RTIT+RHEAD_H+1+(+rb.getAttribute('height'))+12:0;
+    const LEG=52, TOP=LEG+ly+30, WH=wW?HEAD_H+1+BH+12:0, H=TOP+WH+RH;
     const out=el('svg',{xmlns:NS,width:W,height:H,viewBox:`0 0 ${W} ${H}`,'font-family':'Segoe UI, system-ui, sans-serif'});
     el('rect',{width:W,height:H,fill:'#fff'},out);
     txt(out,0,22,data.title+' – Terminplan',{'font-size':18,'font-weight':700,fill:'#1f2933'});
     txt(out,0,40,standLine(),{'font-size':12,fill:'#4a5563'});
-    const h=head.cloneNode(true); h.setAttribute('x',0); h.setAttribute('y',TOP); out.appendChild(h);
-    const b=body.cloneNode(true); b.setAttribute('x',0); b.setAttribute('y',TOP+HEAD_H+1); out.appendChild(b);
+    if(wW){
+      const h=head.cloneNode(true); h.setAttribute('x',0); h.setAttribute('y',TOP); out.appendChild(h);
+      const b=body.cloneNode(true); b.setAttribute('x',0); b.setAttribute('y',TOP+HEAD_H+1); out.appendChild(b);
+    }
+    if(wR){
+      const y0=TOP+WH;
+      txt(out,0,y0+16,'Rahmenterminplan · '+fmtMonth(data.frame.start)+' – '+frameEndLabel(),{'font-size':14,'font-weight':700,fill:'#1f2933'});
+      const rg=el('g',{transform:`translate(0,${y0+28})`},out);
+      for(const {l,x,y} of rpos){ if(l.c){ el('rect',{x,y,width:16,height:11,rx:2,fill:l.c,stroke:'#9aa3ad'},rg); txt(rg,x+22,y+10,l.t,{fill:'#1f2933'}); } else txt(rg,x,y+10,l.t,{fill:'#1f2933'}); }
+      const h=rh.cloneNode(true); h.setAttribute('x',0); h.setAttribute('y',y0+RTIT); out.appendChild(h);
+      const b=rb.cloneNode(true); b.setAttribute('x',0); b.setAttribute('y',y0+RTIT+RHEAD_H+1); out.appendChild(b);
+    }
     const lg=el('g',{transform:`translate(0,${LEG})`},out);
     for(const {l,x,y} of pos){
       if(l.k==='fill'){ el('rect',{x,y:y,width:16,height:11,rx:2,fill:l.c,stroke:'#9aa3ad'},lg); txt(lg,x+22,y+10,l.t,{fill:'#1f2933'}); }
@@ -1390,7 +2263,7 @@ async function exportPng(){
   }catch(err){ alert('Das Bild konnte nicht erstellt werden: '+err.message); }
   finally{ setPrinting(false); }
 }
-document.getElementById('btnPng').onclick=exportPng;
+document.getElementById('btnPng').onclick=e=>askOutput(e.currentTarget,exportPng);
 
 /* ================= Automatische Sicherung in einen Ordner (File System Access, Chrome/Edge) =================
    Wie im Protokoll-Board: Ordner gilt für alle Projekte und wird im Browser (IndexedDB) gemerkt. Nach dem Neuladen

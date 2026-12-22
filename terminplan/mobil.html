@@ -82,7 +82,7 @@ main{padding:12px calc(12px + var(--sr)) calc(110px + env(safe-area-inset-bottom
 .pbc s,.pbc span{color:var(--mute)}
 .foot{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:12px;box-shadow:0 8px 24px #0000001f}
 .own{display:flex;align-items:center;gap:8px;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
-.own select{width:120px;flex:none}
+.own{flex-wrap:wrap}.own input{flex:1 1 calc(100% - 44px)}.own select{flex:1 1 0;width:auto}
 .own .n{font-size:12.5px;color:var(--mute);width:44px;text-align:right;flex:none}
 .sw{width:28px;height:28px;border-radius:6px;border:1px solid #0000003a;flex:none}
 
@@ -102,6 +102,12 @@ dialog::backdrop{background:#0008}
 .bds{display:flex;gap:8px;flex-wrap:wrap}
 .bds button{min-height:36px;background:var(--bar)}
 .bds button[aria-pressed=true]{font-weight:700;box-shadow:0 0 0 2px var(--ink)}
+.rbox{border:1px solid var(--line);border-radius:10px;padding:6px 12px 12px;display:flex;flex-direction:column;gap:8px;margin:0}
+.rbox legend{font-size:13px;color:var(--mute);padding:0 4px}
+label.ck{flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:36px}
+label.ck input{width:22px;height:22px;min-height:0;flex:none}
+.rctl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.rctl button{grid-column:1/-1}
 .srcbox{font-size:13.5px;color:var(--mute);background:var(--btn);border-radius:10px;padding:10px;overflow-wrap:anywhere}
 .mlist{display:flex;flex-direction:column}
 .mlist button{justify-content:flex-start;border:0;border-radius:8px;background:none;text-align:left;white-space:normal}
@@ -181,27 +187,33 @@ function ask(title,html,ok='OK',danger=false){
 /* ---------- Zeilen belegen (vereinfacht: nach Tagen; Meilensteine halten Platz für ihre Beschriftung frei) ---------- */
 function spanOf(it){ const [a,b]=dRange(it); return it.type==='milestone'?[iso(addDays(D(a),-3)),iso(addDays(D(b),21))]:[a,b]; }
 function overlaps(a,b){ const A=spanOf(a), B=spanOf(b); return A[0]<=B[1]&&B[0]<=A[1]; }
-function placeM(it){
-  const sec=secById(it.sectionId); if(!sec) return;
-  const free=r=>!data.items.some(o=>o!==it&&o.sectionId===sec.id&&o.row===r&&overlaps(it,o));
-  if(it.row!=null&&it.row<sec.rows&&free(it.row)) return;
-  for(let r=0;r<sec.rows;r++) if(free(r)){ it.row=r; return; }
-  it.row=sec.rows; sec.rows++;
+/* Zwei Ansichten wie am Desktop: 4+8-Wochenplan (VW) und Rahmenterminplan (VR). V (aus core.js) ist die gezeigte Ansicht. */
+let PV=VW;
+function withV(v,fn){ const p=V; V=v; try{ return fn(); } finally{ V=p; } }
+function placeM(it,v=V){
+  if(!inView(it,v)) return; const sk=v.sk, rk=v.rk, sec=secById(it[sk]); if(!sec) return;
+  const free=r=>!data.items.some(o=>o!==it&&inView(o,v)&&o[sk]===sec.id&&o[rk]===r&&overlaps(it,o));
+  if(it[rk]!=null&&it[rk]<sec.rows&&free(it[rk])) return;
+  for(let r=0;r<sec.rows;r++) if(free(r)){ it[rk]=r; return; }
+  it[rk]=sec.rows; sec.rows++;
 }
+function placeIn(v,it,sec){ it[v.sk]=sec.id; delete it[v.rk]; placeM(it,v); }
+function placeBothM(it){ placeM(it,VW); placeM(it,VR); }
 
 /* ---------- Darstellung ---------- */
 let M0=null, SPAN=13*7;
 const pct=d=>Math.max(0,Math.min(100,(D(d)-M0)/864e5/SPAN*100));
-function ownerColor(it){ return PALETTE[fillOf(it)][1]; }
+function ownerColor(it){ return V===VR?frameFill(it).fill:PALETTE[fillOf(it)][1]; }
 function itemHTML(it){
   const ms=it.type==='milestone', st=statusOf(it), [a,b]=dRange(it), o=it.ownerId&&ownerById(it.ownerId);
   const l=pct(a), r=pct(iso(addDays(D(b),1))), before=D(b)<M0, after=D(a)>=addDays(M0,SPAN), tdy=pct(iso(todayUTC()));
   return `<div class="it${ms?' ms':''} st-${st}${it.border?' bd':''}" data-id="${esc(it.id)}" style="--bc:${it.border&&BORDERS[it.border]?BORDERS[it.border][1]:'transparent'}">
-<span class="fc" style="background:${ownerColor(it)}"></span><span class="lb">${esc(it.label||'(ohne Text)')}</span>
-<div class="mt"><span>${esc(itemDates(it))}</span>${o?`<span>${esc(o.name)}</span>`:''}${st!=='bestaetigt'?`<span>${esc(STATUS[st][0])}</span>`:''}${it.src?'<span class="src">aus Protokoll</span>':''}</div>
+<span class="fc" style="background:${ownerColor(it)}"></span><span class="lb">${esc(dispLabel(it)||'(ohne Text)')}</span>
+<div class="mt"><span>${esc(itemDates(it))}</span>${o?`<span>${esc(o.name)}</span>`:''}${V===VR&&it.cat&&catById(it.cat)?`<span>${esc(catById(it.cat).name)}</span>`:''}${V===VW&&it.rt&&frameOn()?'<span>Rahmentermin</span>':''}${st!=='bestaetigt'?`<span>${esc(STATUS[st][0])}</span>`:''}${it.src?'<span class="src">aus Protokoll</span>':''}</div>
 <div class="tl"><b style="left:${tdy}%"></b>${before?'<s style="left:0">◀</s>':after?'<s style="right:0">▶</s>':ms?`<i style="left:calc(${l}% - 4px);width:8px;transform:rotate(45deg);background:${ownerColor(it)}"></i>`:`<i style="left:${l}%;width:${Math.max(1,r-l)}%;background:${ownerColor(it)}"></i>`}</div></div>`;
 }
 function match(it){
+  if(!inView(it)) return false;
   const q=F.q.trim().toLowerCase(), o=it.ownerId&&ownerById(it.ownerId), t=todayUTC();
   if(q&&!(it.label||'').toLowerCase().includes(q)&&!(o&&o.name.toLowerCase().includes(q))) return false;
   if(F.v==='open'&&statusOf(it)==='erledigt') return false;
@@ -211,9 +223,9 @@ function match(it){
   if(F.v.startsWith('o:')&&it.ownerId!==F.v.slice(2)) return false;
   return true;
 }
-const sortItems=xs=>xs.slice().sort((a,b)=>dRange(a)[0].localeCompare(dRange(b)[0])||a.row-b.row);
+const sortItems=xs=>xs.slice().sort((a,b)=>dRange(a)[0].localeCompare(dRange(b)[0])||(a[V.rk]|0)-(b[V.rk]|0));
 function secHTML(s,dep){
-  const own=sortItems(data.items.filter(i=>i.sectionId===s.id).filter(match)), subs=kids(s.id), all=descendantItems(s).filter(match);
+  const own=sortItems(data.items.filter(i=>i[V.sk]===s.id).filter(match)), subs=kids(s.id), all=descendantItems(s).filter(match);
   const filtering=F.q.trim()||F.v, shut=collapsed.has(s.id)&&!filtering;
   if(filtering&&!all.length) return '';
   return `<section class="${dep?'sub':'sec'}" data-sid="${esc(s.id)}" style="--sc:${bandColor(s)}"><div class="shd"><button class="fold" data-a="fold"><span class="ar">${shut?'▸':'▾'}</span>${esc(s.title)}<span class="sc">${all.length}</span></button><button class="ib" data-a="smenu" aria-label="Menü des Abschnitts">⋯</button></div>
@@ -221,7 +233,9 @@ ${shut?'':`<div class="items">${own.map(itemHTML).join('')}</div>${subs.map(x=>s
 }
 function render(){
   if(!data) return; WD=data.workdays===5?5:6; bakShow();
-  M0=addDays(monday(todayUTC()),-7);
+  if(PV===VR&&!frameOn()) PV=VW; V=PV;
+  if(V===VR){ const [y,m]=data.frame.start.split('-').map(Number); M0=new Date(Date.UTC(y,m-1,1)); SPAN=Math.round((Date.UTC(y,m-1+data.frame.months,1)-M0)/864e5); }
+  else{ M0=addDays(monday(todayUTC()),-7); SPAN=13*7; }
   $('#hName').textContent=data.title||'Terminplan'; document.title=(data.title||'Terminplan')+' · Terminplan';
   $('#bUndo').disabled=!UNDO.length; $('#bRedo').disabled=!REDO.length;
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===VIEW)));
@@ -229,24 +243,31 @@ function render(){
   const m=$('#main');
   if(VIEW==='board'){ renderBoard(); return; }
   if(VIEW==='owner'){ renderOwners(); return; }
-  const ends=[M0,addDays(M0,28),addDays(M0,56),addDays(M0,SPAN-1)];
-  m.innerHTML=`<div class="filt"><input type="search" id="q" placeholder="Vorgänge durchsuchen" value="${esc(F.q)}">
+  const fr=V===VR, ends=fr?[0,1,2,3].map(i=>{ const [y,mo]=data.frame.start.split('-').map(Number); return new Date(Date.UTC(y,mo-1+Math.round(i*data.frame.months/3),1)); }):[M0,addDays(M0,28),addDays(M0,56),addDays(M0,SPAN-1)];
+  const lbl=d=>fr?MON_N[d.getUTCMonth()]+' '+String(d.getUTCFullYear()).slice(2):fmt(d);
+  m.innerHTML=(frameOn()?`<div class="seg" style="margin-bottom:10px"><button data-a="pv" data-pv="w" aria-pressed="${!fr}">4+8-Wochenplan</button><button data-a="pv" data-pv="r" aria-pressed="${fr}">Rahmenplan</button></div>`:'')+
+  (fr?`<div class="rctl"><label>Beginn<input type="month" id="rStart" value="${esc(data.frame.start)}"></label><label>Dauer<select id="rMon">${Array.from({length:19},(_,i)=>i+6).map(n=>`<option value="${n}" ${n===data.frame.months?'selected':''}>${n} Monate</option>`).join('')}</select></label><button data-a="cats">Kategorien …</button></div>`:'')+
+  `<div class="filt"><input type="search" id="q" placeholder="Vorgänge durchsuchen" value="${esc(F.q)}">
 <select id="fv" aria-label="Filter"><option value="">Alle Vorgänge</option><option value="open">Nicht erledigt</option><option value="klaerung">Klärung erforderlich</option><option value="4w">Nächste 4 Wochen</option><option value="src">Aus dem Protokoll</option>${data.owners.length?`<optgroup label="Owner / Thema">${data.owners.map(o=>`<option value="o:${esc(o.id)}">${esc(o.name)}</option>`).join('')}</optgroup>`:''}</select>
 <button data-a="allfold">${kids(null).length&&kids(null).every(s=>collapsed.has(s.id))?'Alle aufklappen':'Alle zuklappen'}</button></div>
-<div class="scale">${ends.map(d=>`<span>${fmt(d)}</span>`).join('')}</div>`+
+<div class="scale">${ends.map(d=>`<span>${lbl(d)}</span>`).join('')}</div>`+
   kids(null).map(s=>secHTML(s,0)).join('')+((F.q.trim()||F.v)&&!data.items.some(match)?'<p class="hint">Kein Vorgang passt zum Filter.</p>':'')+
   ((F.q.trim()||F.v)?'':'<button class="wide" data-a="addsec">+ Abschnitt</button>');
   $('#fv').value=F.v;
 }
 const main=$('#main');
 main.addEventListener('input',e=>{ if(e.target.id==='q'){ F.q=e.target.value; const p=e.target.selectionStart; render(); const q=$('#q'); q.focus(); q.setSelectionRange(p,p); } });
-main.addEventListener('change',e=>{ if(e.target.id==='fv'){ F.v=e.target.value; render(); } });
+main.addEventListener('change',e=>{ if(e.target.id==='fv'){ F.v=e.target.value; render(); }
+  if(e.target.id==='rStart'&&/^\d{4}-\d{2}$/.test(e.target.value)) mutate(()=>data.frame.start=e.target.value);
+  if(e.target.id==='rMon') mutate(()=>data.frame.months=+e.target.value); });
 main.addEventListener('click',e=>{
   if(VIEW!=='plan') return;
   const a=e.target.closest('[data-a]'), sid=e.target.closest('[data-sid]')?.dataset.sid;
   if(a){ const k=a.dataset.a;
     if(k==='fold'){ collapsed.has(sid)?collapsed.delete(sid):collapsed.add(sid); saveCollapsed(); render(); }
-    if(k==='allfold'){ const all=kids(null).every(s=>collapsed.has(s.id)); data.sections.forEach(s=>all?collapsed.delete(s.id):collapsed.add(s.id)); saveCollapsed(); render(); }
+    if(k==='allfold'){ const all=kids(null).every(s=>collapsed.has(s.id)); V.secs().forEach(s=>all?collapsed.delete(s.id):collapsed.add(s.id)); saveCollapsed(); render(); }
+    if(k==='pv'){ PV=a.dataset.pv==='r'?VR:VW; render(); scrollTo(0,0); }
+    if(k==='cats') catSheet();
     if(k==='smenu') secMenu(secById(sid));
     if(k==='additem') newItem(secById(sid));
     if(k==='addsec') newSection(null);
@@ -259,17 +280,24 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ VIEW=b.data
 const ownerOptions=cur=>`<option value="">— ohne (hellgelb) —</option>${data.owners.map(o=>`<option value="${esc(o.id)}" ${o.id===cur?'selected':''}>${esc(o.name)}</option>`).join('')}<option value="__new">+ Neu …</option>`;
 function editItem(id,isNew,before){
   const it=byId(id); if(!it) return;
-  const draw=()=>{ const ms=it.type==='milestone';
+  const draw=()=>{ const ms=it.type==='milestone', lk=!!it.lock, dis=lk?' disabled':'', inW=it.wk!==false, rt=!!it.rt, cats=data.frame?data.frame.cats:[];
     return `<label>Bezeichnung<textarea id="pLabel" rows="2">${esc(it.label||'')}</textarea></label>
-<div class="seg"><button data-typ="bar" aria-pressed="${!ms}">Balken</button><button data-typ="milestone" aria-pressed="${ms}">Meilenstein</button></div>
-${ms?`<label>Datum<input type="date" id="pDate" value="${esc(it.date)}"></label>`:`<div class="g2"><label>Beginn<input type="date" id="pStart" value="${esc(it.start)}"></label><label>Ende<input type="date" id="pEnd" value="${esc(it.end)}"></label></div>`}
+<div class="seg"><button data-typ="bar" aria-pressed="${!ms}"${dis}>Balken</button><button data-typ="milestone" aria-pressed="${ms}"${dis}>Meilenstein</button></div>
+${ms?`<label>Datum<input type="date" id="pDate" value="${esc(it.date)}"${dis}></label>`:`<div class="g2"><label>Beginn<input type="date" id="pStart" value="${esc(it.start)}"${dis}></label><label>Ende<input type="date" id="pEnd" value="${esc(it.end)}"${dis}></label></div>`}
+${lk?'<div class="srcbox" style="color:var(--warn)">🔒 Gesperrt – der Termin lässt sich nicht verschieben.</div>':''}
 <label>Owner / Thema<select id="pOwner">${ownerOptions(it.ownerId)}</select></label>
 <label>Status<select id="pStatus">${Object.entries(STATUS).map(([k,[n,,c]])=>`<option value="${k}" ${statusOf(it)===k?'selected':''}>${esc(n)} (${c})</option>`).join('')}</select></label>
 <label>Umrandung</label><div class="bds"><button data-bd="" aria-pressed="${!it.border}">keine</button>${Object.entries(BORDERS).map(([k,[n,h]])=>`<button data-bd="${k}" aria-pressed="${it.border===k}" style="border:3px solid ${h}">${n}</button>`).join('')}</div>
-<label>Abschnitt<select id="pSec">${sectionOptions(it.sectionId)}</select></label>
+${inW?`<label>Abschnitt${rt&&frameOn()?' (Wochenplan)':''}<select id="pSec">${withV(VW,()=>sectionOptions(it.sectionId))}</select></label>`:''}
+<fieldset class="rbox"><legend>Rahmenterminplan</legend>
+<label class="ck"><input type="checkbox" id="pRt" ${rt?'checked':''} ${inW?'':'disabled'}> Rahmentermin</label>
+${rt?`<label class="ck"><input type="checkbox" id="pWk" ${inW?'checked':''}> auch im Wochenplan</label><label class="ck"><input type="checkbox" id="pLock" ${lk?'checked':''}> 🔒 gesperrt (Termin nicht verschiebbar)</label>
+<label>Kategorie<select id="pCat"><option value="">— ohne Kategorie —</option>${cats.map(c=>`<option value="${esc(c.id)}" ${c.id===it.cat?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="__new">+ Neu …</option></select></label>
+<label>Abschnitt im Rahmenplan<select id="pFSec">${withV(VR,()=>sectionOptions(it.fSec))}</select></label>`:''}
+</fieldset>
 ${it.src?`<div class="srcbox"><b>Aus dem Protokoll-Board:</b> ${esc(it.src.text)}</div>`:''}
 <div class="row"><button id="pDup">Duplizieren</button><span class="sp"></span><button class="danger" id="pDel">Löschen</button></div>`; };
-  const b=sheet(isNew?'Neuer Vorgang':'Vorgang',draw(),()=>{ const x=byId(id); if(!x) return; x.label=(x.label||'').replace(/\s*\n\s*/g,' ').trim(); if(isNew&&!x.label){ data.items=data.items.filter(i=>i!==x); return; } placeM(x); });
+  const b=sheet(isNew?'Neuer Vorgang':'Vorgang',draw(),()=>{ const x=byId(id); if(!x) return; x.label=(x.label||'').replace(/\s*\n\s*/g,' ').trim(); if(isNew&&!x.label){ data.items=data.items.filter(i=>i!==x); return; } placeBothM(x); });
   if(before) SH.before=before;
   const wire=()=>{
     const q=s=>b.querySelector(s);
@@ -285,15 +313,31 @@ ${it.src?`<div class="srcbox"><b>Aus dem Protokoll-Board:</b> ${esc(it.src.text)
       if(v) it.ownerId=v; else delete it.ownerId; };
     q('#pStatus').onchange=e=>{ if(e.target.value==='bestaetigt') delete it.status; else it.status=e.target.value; };
     b.querySelectorAll('[data-bd]').forEach(x=>x.onclick=()=>{ if(x.dataset.bd) it.border=x.dataset.bd; else delete it.border; b.querySelectorAll('[data-bd]').forEach(y=>y.setAttribute('aria-pressed',String(y===x))); });
-    q('#pSec').onchange=e=>{ const s=secById(e.target.value); it.sectionId=s.id; it.row=s.rows; s.rows++; collapsed.delete(s.id); saveCollapsed(); };
-    q('#pDup').onclick=()=>{ const c=JSON.parse(JSON.stringify(it)); c.id=uid(); delete c.src; data.items.push(c); placeM(c); closeSheet(); toast('Vorgang dupliziert.'); };
+    if(q('#pSec')) q('#pSec').onchange=e=>{ const s=secById(e.target.value); it.sectionId=s.id; it.row=s.rows; s.rows++; collapsed.delete(s.id); saveCollapsed(); };
+    const redraw=()=>{ b.innerHTML=draw(); wire(); };
+    if(q('#pRt')) q('#pRt').onchange=e=>{
+      if(e.target.checked){ if(!data.frame) initFrame(); data.frame.on=true; it.rt=true; let s=frameSecFor(it); if(!s) s=withV(VR,()=>addSection(null,'Rahmentermine')); placeIn(VR,it,s); }
+      else{ delete it.rt; delete it.fSec; delete it.fRow; delete it.lock; }
+      redraw(); };
+    if(q('#pWk')) q('#pWk').onchange=e=>{
+      if(e.target.checked){ delete it.wk; let s=weekSecFor(it); if(!s) s=withV(VW,()=>addSection(null,'Abschnitt 1')); placeIn(VW,it,s); }
+      else it.wk=false;
+      redraw(); };
+    if(q('#pLock')) q('#pLock').onchange=e=>{ if(e.target.checked) it.lock=true; else delete it.lock; redraw(); };
+    if(q('#pCat')) q('#pCat').onchange=async e=>{ const v=e.target.value;
+      if(v==='__new'){ const keep=SH; SH=null; dlg.close(); const r=await ask('Neue Kategorie','<label>Name<input id="cn"></label>','Anlegen');
+        const nm=r&&(r.cn||'').trim(); if(nm) it.cat=newCat(nm).id; dlg.close(); SH=null; editItem(id,isNew,keep.before); return; }
+      if(v) it.cat=v; else delete it.cat; };
+    if(q('#pFSec')) q('#pFSec').onchange=e=>{ const s=secById(e.target.value); it.fSec=s.id; it.fRow=s.rows; s.rows++; collapsed.delete(s.id); saveCollapsed(); };
+    q('#pDup').onclick=()=>{ const c=JSON.parse(JSON.stringify(it)); c.id=uid(); delete c.src; data.items.push(c); placeBothM(c); closeSheet(); toast('Vorgang dupliziert.'); };
     q('#pDel').onclick=()=>{ data.items=data.items.filter(i=>i.id!==id); data.links=data.links.filter(l=>l.from!==id&&l.to!==id); closeSheet(); toast('Vorgang gelöscht.','Rückgängig',undo); };
   };
   wire(); if(isNew) setTimeout(()=>b.querySelector('#pLabel').focus(),60);
 }
 function newItem(sec){
   const before=snapM(), t=todayUTC(), st=dow(t)>=WD?addDays(monday(t),7):t;
-  const it={id:uid(),sectionId:sec.id,row:0,type:'bar',start:iso(st),end:iso(addWd(st,WD-1-Math.min(dow(st),WD-1))),label:''};
+  const it={id:uid(),type:'bar',start:iso(st),end:iso(addWd(st,WD-1-Math.min(dow(st),WD-1))),label:''};
+  it[V.sk]=sec.id; if(V===VR){ it.rt=true; it.wk=false; }
   data.items.push(it); placeM(it); collapsed.delete(sec.id); editItem(it.id,true,before);
 }
 
@@ -313,10 +357,28 @@ function secMenu(sec){
     '-',{label:'Nach oben',dis:idx<=0,fn:()=>mutate(()=>swapOrder(sib,idx,idx-1))},{label:'Nach unten',dis:idx>=sib.length-1,fn:()=>mutate(()=>swapOrder(sib,idx,idx+1))},
     {label:'Leere Zeilen entfernen',fn:()=>mutate(()=>compactRows(sec))},'-',
     {label:'Abschnitt löschen …',danger:true,fn:async()=>{ const subs=subtree(sec).length-1;
-      if(!await ask('Abschnitt löschen?',`<p>„${esc(sec.title)}“${subs?` mit ${subs} Unterabschnitt(en)`:''} wird gelöscht${n?`, ${n} Vorgang/Vorgänge werden mitgelöscht`:''}.</p>`,'Löschen',true)) return;
+      if(V===VR){ const its=descendantItems(sec), only=its.filter(i=>i.wk===false), both=its.length-only.length;
+        if(!await ask('Abschnitt im Rahmenplan löschen?',`<p>„${esc(sec.title)}“${subs?` mit ${subs} Unterabschnitt(en)`:''} wird im Rahmenplan gelöscht.${only.length?` ${only.length} Termin(e), die nur im Rahmenplan stehen, werden gelöscht.`:''}${both?` ${both} Termin(e) bleiben im Wochenplan und sind dann keine Rahmentermine mehr.`:''}</p>`,'Löschen',true)) return;
+        mutate(()=>{ const ids=new Set(subtree(sec).map(s=>s.id)), del=new Set(only.map(i=>i.id));
+          its.forEach(i=>{ if(!del.has(i.id)){ delete i.rt; delete i.fSec; delete i.fRow; delete i.lock; } });
+          data.frame.sections=data.frame.sections.filter(s=>!ids.has(s.id)); data.items=data.items.filter(i=>!del.has(i.id)); });
+        toast('Abschnitt gelöscht.','Rückgängig',undo); return; }
+      if(!await ask('Abschnitt löschen?',`<p>„${esc(sec.title)}“${subs?` mit ${subs} Unterabschnitt(en)`:''} wird gelöscht${n?`, ${n} Vorgang/Vorgänge werden mitgelöscht${descendantItems(sec).some(i=>i.rt)?' (auch im Rahmenplan)':''}`:''}.</p>`,'Löschen',true)) return;
       mutate(()=>{ const ids=new Set(subtree(sec).map(s=>s.id)), itemIds=new Set(descendantItems(sec).map(i=>i.id));
         data.sections=data.sections.filter(s=>!ids.has(s.id)); data.items=data.items.filter(i=>!itemIds.has(i.id)); data.links=data.links.filter(l=>!itemIds.has(l.from)&&!itemIds.has(l.to)); });
       toast('Abschnitt gelöscht.','Rückgängig',undo); }}].filter(Boolean));
+}
+
+/* ---------- Kategorien des Rahmenplans ---------- */
+function catSheet(){
+  const f=data.frame, draw=()=>(f.cats.map((c,i)=>`<div class="own" data-ci="${i}"><span class="sw" style="background:${PALETTE[c.color][1]}"></span><input value="${esc(c.name)}" data-cf="name" aria-label="Name"><select data-cf="color" aria-label="Farbe">${Object.entries(PALETTE).map(([k,[n]])=>`<option value="${k}" ${c.color===k?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="n">${data.items.filter(x=>x.rt&&x.cat===c.id).length}</span><button class="ib danger" data-cdel="${i}" aria-label="Löschen">✕</button></div>`).join('')||'<p class="hint">Noch keine Kategorien.</p>')+
+    `<p class="hint" style="margin:0">Die Farbe gilt nur im Rahmenplan. Ohne Kategorie: graublau.</p><button id="cNew">+ Neue Kategorie</button>`;
+  const b=sheet('Kategorien',draw());
+  b.onchange=e=>{ const t=e.target, r=t.closest('[data-ci]'); if(!r) return; const c=f.cats[+r.dataset.ci];
+    if(t.dataset.cf==='name'&&t.value.trim()) c.name=t.value.trim(); if(t.dataset.cf==='color'){ c.color=t.value; b.innerHTML=draw(); } };
+  b.onclick=e=>{ const d=e.target.closest('[data-cdel]');
+    if(d){ const c=f.cats[+d.dataset.cdel]; f.cats=f.cats.filter(x=>x!==c); data.items.forEach(i=>{ if(i.cat===c.id) delete i.cat; }); b.innerHTML=draw(); }
+    if(e.target.id==='cNew'){ newCat('Neue Kategorie'); b.innerHTML=draw(); const ins=b.querySelectorAll('[data-cf=name]'); ins[ins.length-1].select(); } };
 }
 
 /* ---------- Owner / Thema ---------- */
@@ -344,16 +406,17 @@ async function pbLoadM(){
 }
 function pbApplyM(ch){ mutate(()=>{ const {it,t}=ch, s=it.src;
   if(ch.gone){ it.status='erledigt'; s.gone=true; return; }
-  if(t.due!==s.due&&t.due){ if(it.type==='milestone') it.date=t.due; else{ const len=wdBetween(D(it.start),D(it.end)); it.end=t.due; it.start=iso(addWd(D(t.due),-len)); } }
+  if(t.due!==s.due&&t.due&&it.lock) toast(`„${it.label}“ ist gesperrt – der Termin bleibt unverändert.`);
+  else if(t.due!==s.due&&t.due){ if(it.type==='milestone') it.date=t.due; else{ const len=wdBetween(D(it.start),D(it.end)); it.end=t.due; it.start=iso(addWd(D(t.due),-len)); } }
   if(!sameName(t.owner,s.owner)) pbSetOwner(it,t.owner);
   if(t.done!==s.done){ if(t.done) it.status='erledigt'; else if(it.status==='erledigt') delete it.status; }
-  if(t.label!==s.label) it.label=t.label; it.src=pbSrc(t); placeM(it); }); }
+  if(t.label!==s.label) it.label=t.label; it.src=pbSrc(t); placeBothM(it); }); }
 function pbIgnoreM(ch){ mutate(()=>{ if(ch.gone) ch.it.src.gone=true; else ch.it.src=pbSrc(ch.t); }); }
-function targetSec(){ return secById(PB.target)||kids(null)[0]||null; }
+function targetSec(){ return withV(VW,()=>data.sections.find(s=>s.id===PB.target)||kids(null)[0]||null); }
 function pbImport(ts){
-  mutate(()=>{ const sec=targetSec()||addSection(null,'Aus Protokoll-Board');
+  mutate(()=>withV(VW,()=>{ const sec=targetSec()||addSection(null,'Aus Protokoll-Board');
     ts.forEach(([t,start])=>{ const it=pbItem(t,start); it.sectionId=sec.id; it.row=0; data.items.push(it); placeM(it); });
-    collapsed.delete(sec.id); if(sec.parentId) collapsed.delete(sec.parentId); saveCollapsed(); });
+    collapsed.delete(sec.id); if(sec.parentId) collapsed.delete(sec.parentId); saveCollapsed(); }));
   SEL.clear(); render(); toast(`${ts.length} Aufgabe${ts.length===1?'':'n'} übernommen.`,'Rückgängig',undo);
 }
 let CH=[];
@@ -362,7 +425,7 @@ function renderBoard(){
   list.sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
   const tasks=PB.w?pbTasks(PB.w):[], linked=pbLinked(), series=PB.w?PB.w.series:[], sid=sel&&series.some(s=>s.id===sel.sid)?sel.sid:'';
   const vis=tasks.filter(t=>(!sid||t.sid===sid)&&(!t.done||linked.has(t.id))), okSel=vis.filter(t=>SEL.has(t.id)&&t.due&&!linked.has(t.id));
-  if(!secById(PB.target)) PB.target=(kids(null)[0]||{}).id||null;
+  if(!data.sections.some(s=>s.id===PB.target)) PB.target=(withV(VW,()=>kids(null))[0]||{}).id||null;
   CH=pbChanges(); let body='';
   if(CH.length) body+=`<div class="pbh w">Im Board geändert (${CH.length})</div>`+CH.map((c,i)=>`<div class="pbc"><b>${esc(c.it.label||'(ohne Text)')}</b>`+
     (c.gone?`<div>${c.noTask?'Im Board keine Aufgabe mehr.':'Nicht mehr auf dem Board (erledigt und abgeräumt oder gelöscht).'}</div>`:c.d.map(([k,a,b])=>`<div><span>${k}:</span> <s>${esc(a)}</s> → ${esc(b)}</div>`).join(''))+
@@ -380,7 +443,7 @@ ${l?'<button data-show="1">Zeigen</button>':t.due?'':'<button data-when="1">Term
   $('#main').innerHTML=`<label>Board-Projekt<select id="pbProj"><option value="">— wählen —</option>${list.map(p=>`<option value="${esc(p.id)}" ${sel&&p.id===sel.id?'selected':''}>${esc(p.name||'Ohne Bezeichnung')}</option>`).join('')}</select></label>
 ${series.length>1?`<label style="margin-top:8px">Besprechungsreihe<select id="pbSer"><option value="">Alle Besprechungsreihen</option>${series.map(s=>`<option value="${esc(s.id)}" ${s.id===sid?'selected':''}>${esc(s.title||'Ohne Titel')}</option>`).join('')}</select></label>`:''}
 ${body}
-<div class="foot">${PB.w?`<label>In Abschnitt<select id="pbSec">${data.sections.length?sectionOptions(PB.target):'<option>Aus Protokoll-Board (neu)</option>'}</select></label>
+<div class="foot">${PB.w?`<label>In Abschnitt<select id="pbSec">${data.sections.length?withV(VW,()=>sectionOptions(PB.target)):'<option>Aus Protokoll-Board (neu)</option>'}</select></label>
 <button class="pri" id="pbGo" ${okSel.length?'':'disabled'}>${okSel.length?okSel.length+' übernehmen':'Aufgaben ankreuzen'}</button>`:''}<button id="pbFile">Board-Sicherungsdatei laden …</button></div>`;
   const q=s=>$('#main').querySelector(s);
   q('#pbProj').onchange=e=>{ const p=list.find(x=>x.id===e.target.value); SEL.clear(); if(p) data.board={id:p.id,name:(p.name||'Ohne Bezeichnung').replace(/ \(Datei\)$/,'')}; else delete data.board; saveNow(); pbLoadM(); };
@@ -392,7 +455,7 @@ ${body}
   $('#main').querySelectorAll('[data-ignore]').forEach(b=>b.onclick=()=>pbIgnoreM(CH[+b.dataset.ignore]));
   $('#main').querySelectorAll('.pbt').forEach(r=>{ const t=vis.find(x=>x.id===r.dataset.tid), l=linked.get(t.id);
     const cb=r.querySelector('input'); if(cb) cb.onchange=()=>{ SEL.has(t.id)?SEL.delete(t.id):SEL.add(t.id); render(); };
-    const sh=r.querySelector('[data-show]'); if(sh) sh.onclick=()=>{ VIEW='plan'; render(); const el=document.querySelector(`.it[data-id="${l.id}"]`); if(el){ el.scrollIntoView({block:'center'}); } editItem(l.id); };
+    const sh=r.querySelector('[data-show]'); if(sh) sh.onclick=()=>{ VIEW='plan'; PV=l.wk===false?VR:VW; render(); const el=document.querySelector(`.it[data-id="${l.id}"]`); if(el){ el.scrollIntoView({block:'center'}); } editItem(l.id); };
     const wh=r.querySelector('[data-when]'); if(wh) wh.onclick=async()=>{ const v=await ask('Ab wann?',`<p class="hint" style="margin:0">„${esc(t.label)}“ hat im Board keinen Termin. Der Balken bekommt eine Arbeitswoche ab diesem Tag.</p><label>Beginn<input type="date" id="ws" value="${iso(todayUTC())}"></label>`,'Übernehmen');
       if(v&&v.ws) pbImport([[t,D(v.ws)]]); };
   });
@@ -455,6 +518,7 @@ $('#bMore').onclick=()=>menu('Menü',[
   {label:bakLabel(),fn:exportProject},
   {label:'Importieren …',fn:()=>$('#fileIn').click()},'-',
   {label:(data.workdays===5?'5-Tage-Woche (Mo–Fr) · auf 6 umstellen':'6-Tage-Woche (Mo–Sa) · auf 5 umstellen'),fn:()=>mutate(()=>{ if(data.workdays===5) delete data.workdays; else data.workdays=5; })},'-',
+  {label:(frameOn()?'Rahmenterminplan ausblenden':'Rahmenterminplan einblenden'),fn:()=>{ mutate(()=>{ if(!data.frame) initFrame(); else data.frame.on=!data.frame.on; }); if(frameOn()){ PV=VR; render(); } }},'-',
   {label:'Protokoll-Board öffnen',fn:()=>{ location.href='../protokoll/mobil.html'; }},{label:'Desktop-Ansicht',fn:()=>{ location.href='index.html?desktop#projekt='+curId; }},{label:'Startseite',fn:()=>{ location.href='../'; }}]);
 $('#fileIn').onchange=async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f) return; let d; try{ d=JSON.parse(await f.text()); }catch(err){ toast('Die Datei ist keine gültige Terminplan-Datei.'); return; }
@@ -463,6 +527,7 @@ $('#fileIn').onchange=async e=>{
   projects=store.get('tp:projects',[]); if(projects.some(p=>p.title===d.title)) d.title+=' (Import)';
   storeProject(d); loadProject(d.id); toast(`„${d.title}“ importiert.`);
 };
+window.render=render;   // core.js ruft render() nach dem Laden der Schulferien
 loadProject(projFromHash());
 if(!store.ok) toast('Dieser Browser speichert nicht dauerhaft. Bitte exportieren.');
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('../sw.js').catch(()=>{});

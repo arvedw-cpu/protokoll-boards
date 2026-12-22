@@ -1,9 +1,7 @@
-/* Protokoll-Board · gemeinsamer Kern für Desktop (index.html) und Handy (mobil.html)
-   Speicher, Datenmodell, Texterkennung (Thema, Owner, Fälligkeit), Textmarker und Protokoll.
-   Wer hier etwas ändert, ändert es für beide Ansichten. */
-/* W = das ganze Board (Projekt) mit allen Besprechungsreihen; B = die Reihe, an der gerade gearbeitet wird */
-let W=null, B=null;
-/* ---------- Hilfen ---------- */
+/* Gemeinsamer Kern – AUTOMATISCH ERZEUGT aus protokoll/index.html mit tools/kern.js.
+   Nicht von Hand ändern: Änderungen gehören in die Desktop-Datei, danach Kern neu erzeugen.
+   Genutzt von der Handy-Ansicht (mobil.html). */
+'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const escRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -18,8 +16,6 @@ function fmtD(s,long){ const d=fromIso(s); if(!d) return ''; const y=d.getFullYe
 function hue(s){ let h=0; for(const ch of String(s).toLowerCase()) h=(h*31+ch.codePointAt(0))>>>0; return h%360; }
 function ini(n){ const w=String(n).replace(/^(Hr\.|Fr\.|Herrn?|Frau|Dr\.)\s+/i,'').split(/[\s-]+/).filter(Boolean); return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase(); }
 const NCOL=['#ffe970','#ffc7d6','#bfe1ff','#c9efb4','#ffd49e'];
-
-/* ---------- Speicher (nur in diesem Browser, wie in der Protokollwerkstatt) ---------- */
 const KV={db:null,mem:new Map(),mode:'mem',
   async open(){
     try{ if(!window.indexedDB) throw 0; this.db=await new Promise((res,rej)=>{ const r=indexedDB.open('protokollboard',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); r.onblocked=()=>rej(new Error('blocked')); }); this.mode='idb'; }
@@ -37,14 +33,14 @@ const KV={db:null,mem:new Map(),mode:'mem',
   }
 };
 const pref=(k,v)=>{ try{ if(v===undefined){ const s=localStorage.getItem('pb:p:'+k); return s==null?null:JSON.parse(s); } localStorage.setItem('pb:p:'+k,JSON.stringify(v)); }catch(e){ return null; } };
-
+let W=null;
+let B=null;
 function withB(s,fn){ const k=B; B=s; try{ return fn(); } finally{ B=k; } }
 const serById=id=>W.series.find(s=>s.id===id);
 const serByCard=id=>W.series.find(s=>s.cards[id]);
 const serByNote=id=>W.series.find(s=>s.notes.some(n=>n.id===id));
 const serByRub=id=>W.series.find(s=>s.rubrics[id]);
 const serOf=el=>{ const x=el&&el.closest&&el.closest('.ser'); return x?serById(x.dataset.sid):null; };
-
 function blank(title){
   const rs=['Allgemeines','Planung','Ausführung','Sonstiges'].map(n=>({id:uid('r'),name:n,cards:[]}));
   const rubrics={}; rs.forEach(r=>rubrics[r.id]=r);
@@ -61,17 +57,15 @@ function migrate(b){
   b.cols=(b.cols||[]).slice(0,n); while(b.cols.length<n) b.cols.push([]);
   b.cols=reconcile(b.cols,b.rubrics,null);
   b.people.forEach(p=>{ p.id=p.id||uid('p'); });
+  ensureIds(b);
   return b;
 }
-/* Eine Anordnung (Spalten mit Rubrik-IDs) an die vorhandenen Rubriken anpassen:
-   gelöschte entfernen, fehlende in derselben Spalte wie in „ref“ (sonst der letzten) anhängen */
 function reconcile(cols,rubrics,ref){
   const seen=new Set(); cols=cols.map(c=>c.filter(id=>rubrics[id]&&!seen.has(id)&&seen.add(id)));
   const where=new Map(); (ref||[]).forEach((c,ci)=>c.forEach(id=>where.set(id,ci)));
   Object.keys(rubrics).forEach(id=>{ if(!seen.has(id)){ const ci=Math.min(where.has(id)?where.get(id):cols.length-1,cols.length-1); cols[ci].push(id); seen.add(id); } });
   return cols;
 }
-/* 2, 3 oder 4 Spalten: jede Variante behält ihre eigene Anordnung (s.alts[n]), neue und gelöschte Rubriken werden beim Wechsel abgeglichen */
 function colsFor(s,n){
   if(s.cols.length===n) return;
   const alts=s.alts||{}; if(s.alt){ alts[s.alt.n]=s.alt.cols; delete s.alt; }
@@ -90,11 +84,8 @@ function colsFor(s,n){
   alts[cur.length]=cur; s.alts=alts; s.cols=next;
 }
 const NC_OK=n=>n===2||n===3||n===4;
-
 const allCards=()=>B.cols.flat().flatMap(rid=>(B.rubrics[rid]?B.rubrics[rid].cards:[]).map(id=>B.cards[id])).filter(Boolean);
 const rubricOf=cid=>Object.values(B.rubrics).find(r=>r.cards.includes(cid));
-
-/* ---------- Personen (für die Owner-Erkennung) ---------- */
 const disp=p=>(p.short||p.name||'').trim();
 function variants(p){
   const out=new Set(), add=s=>{ s=String(s||'').trim(); if(s.length>=2) out.add(s); };
@@ -112,10 +103,7 @@ function learnOwner(o){
   o=String(o||'').trim(); if(!o||o.length<2||/[\/,;&]|\bund\b/.test(o)||personByText(o)) return;
   B.people.push({id:uid('p'),name:o,short:'',firm:'',att:false}); // automatisch erkannte Owner: „Weitere Beteiligte“
 }
-
-/* ---------- Kartentext verstehen: Thema, Sachverhalt, To-do ---------- */
 const ABBR=/^(Hr|Fr|Dr|Nr|ca|bzw|ggf|evtl|inkl|zzgl|z\.B|u\.a|d\.h|s\.o|s\.u|o\.ä|Str|Tel|vgl|usw|etc|Abs|Abschn|Kap|Pos|Prof|Dipl|Ing|Mio|Mrd|Tsd|lt|gem|bspw|max|min|ggü|Std|Min|Jan|Feb|Mrz|Apr|Jun|Jul|Aug|Sep|Sept|Okt|Nov|Dez|techn|kaufm|kfm|allg|bzgl|betr|gepl|vorauss|voraussichtl|erforderl|ehem|jew|entspr|insb|insbes|sog|ggfs|mtl|jährl|tägl|wöchentl|monatl|zzt|zz|Anl|Ang|Abt|Abtlg|Fa|Proj|Az|Mitarb|Pers|Verw|vorh|vorl|zw|zust|org|öffentl|priv|ca|Hrsg|Bd|St|u\.U|z\.T|z\.Zt|i\.d\.R|o\.g|u\.g|i\.A|i\.V|Fr)\.$/i;
-/* weitere Abkürzungen: kleingeschriebenes Wort, das auf eine Konsonantenfolge endet, die kein deutsches Wort beendet („techn.“, „zusätzl.“) */
 const ABBR2=/^[a-zäöüß]{2,}(chn|tl|gl|fm|rl|lg|tlg|chtl)\.$/;
 const SENT_START=/^(Der|Die|Das|Den|Dem|Ein|Eine|Es|Er|Sie|Wir|Man|Dazu|Danach|Daher|Außerdem|Zudem|Anschließend|Bis|Am|Im|Ab|Hierzu|Herrn?|Frau|Hr\.|Fr\.|Dr\.)(?![\p{L}])/u;
 function sentences(t){
@@ -162,8 +150,6 @@ function ownerIn(s){
   if(m&&!STOP.has(m[1].split(/\s+/)[0].toLowerCase())) return normPfx(m[1]);
   return '';
 }
-
-/* ---------- Fälligkeit erkennen ---------- */
 const MON={jan:0,jän:0,feb:1,mär:2,mae:2,mrz:2,apr:3,mai:4,jun:5,jul:6,aug:7,sep:8,okt:9,nov:10,dez:11};
 const MONRE='januar|jänner|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|jän|feb|mär|mrz|apr|jun|jul|aug|sept|sep|okt|nov|dez';
 const monIdx=s=>MON[s.toLowerCase().slice(0,3)]??MON[s.toLowerCase().slice(0,3).replace('ä','ae').slice(0,3)];
@@ -208,10 +194,8 @@ function dueIn(s,ref){
   hits.sort((a,b)=>a.i-b.i);
   return iso((bis||hits[0]).d);
 }
-
-/* ---------- Textmarker: nur zur Bearbeitung, nie im Protokoll ----------
-   Im Kartentext als ⟦g:…⟧ gespeichert (g gelb, n grün, r rosa, b blau). Erkennung, Suche und Protokoll sehen nur den Text ohne Marker. */
-const HLC={g:'#ffef6e',n:'#b5efbf',r:'#ffc4de',b:'#bfdcff'}, HLN={g:'Gelb',n:'Grün',r:'Rosa',b:'Blau'};
+const HLC={g:'#ffef6e',n:'#b5efbf',r:'#ffc4de',b:'#bfdcff'};
+const HLN={g:'Gelb',n:'Grün',r:'Rosa',b:'Blau'};
 const HL_OPEN=/⟦[gnrb]:/g;
 const plain=t=>String(t||'').replace(HL_OPEN,'').replace(/⟧/g,'');
 function hlInfo(raw){ // Klartext + Farbe je Zeichen
@@ -235,10 +219,7 @@ function hlPart(h,str,hint){ // Teilstück (Thema, Sachverhalt, To-do) mit Marki
   const s2=str.slice(0,-1); i=h.plain.indexOf(s2,hint||0); if(s2&&i>=0) return hlSeg(h,i,s2.length)+esc(str.slice(-1));
   return esc(str);
 }
-/* Marker in einer Textarea setzen/entfernen (Positionen im Rohtext) */
 function hlMarks(raw){ const out=[], st=[]; for(let i=0;i<raw.length;i++){ if(raw[i]==='⟦'&&/[gnrb]/.test(raw[i+1]||'')&&raw[i+2]===':'){ st.push(i); i+=2; } else if(raw[i]==='⟧'&&st.length){ out.push({o:st.pop(),c:i}); } } return out; }
-
-/* „Nur Info“ als letzter Eintrag: reine Information, kein To-do, kein Owner, kein Termin */
 const INFO_RE=/(?:^|[\s.;,:–—-])\(?nur\s+info\)?[.!]?\s*$/i;
 function parse(text){
   text=plain(text); // Textmarker spielen für die Erkennung keine Rolle
@@ -253,25 +234,23 @@ function parse(text){
 function autoFields(c){ const p=parse(c.text); if(c.ownerAuto||p.info) c.owner=p.owner; if(c.dueAuto||p.info) c.due=p.due; if(p.info){ c.ownerAuto=true; c.dueAuto=true; } return p; }
 function dueState(c){ if(c.done) return 'ok'; const d=fromIso(c.due); if(!d) return ''; const t=today(); if(d<t) return 'over'; if(d<=addD(t,7)) return 'soon'; return ''; }
 function dueLabel(c){ if(c.done) return 'erledigt'; const d=fromIso(c.due); if(!d) return ''; const s=`${WDN[d.getDay()]} ${fmtD(c.due)}`; return dueState(c)==='over'?`überfällig · ${s}`:s; }
-
+const HIW={};
+function ensureIds(s){
+  if(!s||!s.cards) return; let max=0; Object.values(s.cards).forEach(c=>{ if(c&&c.pid>max) max=c.pid; });
+  let next=Math.max(s.nextId||1,max+1,HIW[s.id]||1);
+  (s.cols||[]).flat().forEach(rid=>{ const r=s.rubrics[rid]; if(r) r.cards.forEach(id=>{ const c=s.cards[id]; if(c&&!c.pid) c.pid=next++; }); });
+  Object.values(s.cards).forEach(c=>{ if(c&&!c.pid) c.pid=next++; });
+  s.nextId=next; HIW[s.id]=next;
+}
+const pidW=s=>Math.max(3,String(Math.max(1,(s&&s.nextId||1)-1)).length);
+const pidTxt=(s,c)=>c&&c.pid?'[ID'+String(c.pid).padStart(pidW(s),'0')+']':'';
 function removeCard(id){ delete B.cards[id]; Object.values(B.rubrics).forEach(r=>r.cards=r.cards.filter(x=>x!==id)); }
-
-/* Markierung für das Live-Protokoll: nw = im aktuellen Termin neu angelegt, ed = alte Karte, im aktuellen Termin geändert.
-   „Neuer Termin“ setzt beides zurück. */
 function touch(c){ if(!c.nw) c.ed=true; }
-
-/* ---------- Protokoll: Aufbau wie in der Protokoll-Werkstatt ----------
-   Anrede, Einleitung, „Teilnehmer FIRMA: …“, Status:, Decisions / Agreed Process (je Rubrik eine Zwischenüberschrift),
-   Next Steps als „Action/ Owner/ Deadline“, Schluss. */
-const PST='margin:0 0 6pt', DEF_GREET='Guten Tag zusammen,';
+const PST='margin:0 0 6pt';
+const DEF_GREET='Guten Tag zusammen,';
 const fmtY2=s=>{ const d=fromIso(s); return d?`${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)}`:''; };
 const isStatus=r=>/^\s*status\s*:?\s*$/i.test(r.name||'');
 function ownerLabel(o){ o=String(o||'').trim(); if(!o) return ''; const p=personByText(o), f=p&&p.firm?p.firm.trim():''; return f&&f.toLowerCase()!==o.toLowerCase()?`${f}, ${o}`:o; }
-/* ---------- Action in den Next Steps kürzen (ohne KI, nach festen Regeln) ----------
-   1. Termin weglassen: nur Wendungen mit Präposition („bis 12.12.“, „am Freitag“, „bis zur nächsten Besprechung“, „in KW 3“).
-   2. Owner weglassen: nur wenn der Satz mit dem Owner beginnt („Fr. Yilmaz prüft die Auflagen“) oder das Verb davor steht
-      („Prüft Fr. Yilmaz …“). Der Satz wird in die Infinitiv-Form gestellt: „Die Auflagen prüfen“. Passt das Muster nicht,
-      bleibt der Satz unverändert – lieber doppelt als falsch. */
 const CUT_PREP='(?:bis\\s+(?:spätestens\\s+)?(?:zum|zur|am|ende|anfang|mitte|in)?|spätestens\\s+(?:am|zum|zur|bis|in)?|am|zum|zur|in|ab)';
 const CUT_DATE=['\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\d{4}|\\d{2})?(?!\\d)',`\\d{1,2}\\.?\\s+(?:${MONRE})\\.?(?:\\s+\\d{4})?`,'kw\\s?\\d{1,2}(?:\\s?\\/\\s?\\d{2,4})?',
   `(?:anfang|mitte|ende)\\s+(?:${MONRE})(?:\\s+\\d{4})?`,'übermorgen|morgen|heute',
@@ -337,12 +316,14 @@ function protocolHTML(){
   const rubs=B.cols.flat().map(id=>B.rubrics[id]).filter(Boolean).map(r=>({r,cs:r.cards.map(id=>B.cards[id]).filter(c=>c&&c.text.trim())})).filter(x=>x.cs.length);
   // Absatznummern wie in der Werkstatt: jeder Absatz (keine Überschriften) zählt hoch, Next Steps zählen danach weiter und verweisen mit „(→ N)“ auf ihren Absatz
   const refs=hd.refs!==false, pno=new Map(), num=n=>refs?`<span style="color:#8a8a8a;font-size:8pt">(${n})</span> `:'';
+  // Feste Absatz-ID am Ende jedes Absatzes („[ID037]“) – nur Absätze, nicht die Next Steps
+  ensureIds(B); const ids=hd.ids!==false, pidOf=c=>ids&&c.pid?` <span style="color:#8a8a8a;font-size:8pt">${pidTxt(B,c)}</span>`:'';
   // Eine Karte = ein Absatz. Zeilenumbrüche aus der Karte (Enter) bleiben als Umbruch im Absatz erhalten, eine Leerzeile als Leerzeile.
   const brk=s=>esc(s).replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/\n/g,'<br>');
   const para=c=>{ const p=parse(c.text), n=pno.size+1; pno.set(c.id,n);
     let body=splitTopic(plain(c.text)).body; if(p.info){ body=body.replace(INFO_RE,'').replace(/[\s;,:–—-]+$/,'').trim(); if(body&&!/[.!?]$/.test(body)) body+='.'; }
     const nl=p.topic&&/^[^:\n]*:[ \t]*\n/.test(plain(c.text).trim()); // Zeilenumbruch direkt nach dem Thema bleibt erhalten
-    return `<p style="${PST}">${num(n)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}</p>`; };
+    return `<p style="${PST}">${num(n)}${p.topic?esc(p.topic)+(nl?':<br>':': '):''}${brk(body)}${pidOf(c)}</p>`; };
   let mid='';
   const st=rubs.filter(x=>isStatus(x.r)); if(st.length) mid+=sec('Status:')+st.map(x=>x.cs.map(para).join('')).join('');
   const dc=rubs.filter(x=>!isStatus(x.r)); if(dc.length) mid+=sec('Decisions / Agreed Process')+dc.map(x=>`<p style="margin:10pt 0 3pt"><b>${esc(x.r.name)}</b></p>`+x.cs.map(para).join('')).join('');
@@ -357,12 +338,50 @@ function protocolHTML(){
   const cl=(hd.closing||'').trim(), end=cl?`<p style="margin:14pt 0 0">${esc(cl).replace(/\n/g,'<br>')}</p>`:'';
   return `<div style="font-family:Arial,sans-serif;font-size:10pt">${top}${mid}${ns}${end}</div>`;
 }
-
-/* Betreff wie in der Werkstatt: eigenes Feld zum separaten Kopieren, Vorschlag „Reihentitel – TT.MM.JJ“ */
 const defaultSubject=(s,date)=>`${s.title||'Protokoll'} – ${fmtY2(date)}`;
-
+const tdKey=()=>'todoOff:'+(W&&W.id);
+function tdOff(){ const o=pref(tdKey())||{}; return {s:new Set(o.s||[]),f:new Set(o.f||[])}; }
+function tdSave(o){ pref(tdKey(),{s:[...o.s],f:[...o.f]}); }
+const normK=s=>String(s||'').trim().toLowerCase();
+function tdItems(s){ // offene To-dos einer Reihe: [{owner,firm,action,topic,due,series}]
+  return withB(s,()=>{ const out=[], hd=s.head||{};
+    s.cols.flat().forEach(rid=>{ const r=s.rubrics[rid]; if(!r) return; r.cards.forEach(id=>{ const c=s.cards[id]; if(!c||c.done||!plain(c.text).trim()) return;
+      const p=parse(c.text); if(p.info||!(p.todo||c.owner||c.due)) return;
+      let a=String(p.todo||p.ctx||p.topic).trim();
+      if(hd.cutDate!==false&&c.due) a=cutDate(a,c.due);
+      if(hd.cutOwner!==false&&c.owner) a=cutOwner(a,c.owner);
+      a=a.replace(/(\d\.)?[.;,]*$/,(m,d)=>d||'');
+      const toks=String(c.owner||'').split(/\s*(?:;|\/|&|\bund\b)\s*/).map(x=>x.trim()).filter(Boolean);
+      const base={action:a,topic:p.topic,due:c.due||'',series:s.title||'Ohne Titel',sid:s.id};
+      if(!toks.length) out.push({...base,owner:'',firm:'',none:true});
+      toks.forEach(t=>{ const pp=personByText(t); out.push({...base,owner:pp?disp(pp):t,firm:pp&&pp.firm?pp.firm.trim():''}); });
+    }); });
+    return out; });
+}
+function tdGroups(series){
+  const G=new Map(), firms=new Map();
+  series.forEach(s=>tdItems(s).forEach(it=>{
+    const fk=it.none?'#none':normK(it.firm), key=fk+'|'+normK(it.owner);
+    if(it.firm&&!firms.has(fk)) firms.set(fk,it.firm);
+    if(!G.has(key)) G.set(key,{fk,firm:it.firm,owner:it.owner,none:!!it.none,items:[]}); G.get(key).items.push(it); }));
+  const rank=g=>g.none?2:g.firm?0:1;
+  const groups=[...G.values()].sort((a,b)=>rank(a)-rank(b)||a.firm.localeCompare(b.firm,'de',{sensitivity:'base'})||a.owner.localeCompare(b.owner,'de',{sensitivity:'base'}));
+  groups.forEach(g=>g.items.sort((a,b)=>(a.due?0:1)-(b.due?0:1)||a.due.localeCompare(b.due)||a.action.localeCompare(b.action,'de')));
+  const fl=[...firms.entries()].sort((a,b)=>a[1].localeCompare(b[1],'de')).map(([fk,label])=>({fk,label}));
+  if(groups.some(g=>!g.none&&!g.firm)) fl.push({fk:'',label:'ohne Firma'}); if(groups.some(g=>g.none)) fl.push({fk:'#none',label:'ohne Owner'});
+  return {groups,firms:fl};
+}
+function tdHTML(series,off){
+  const {groups}=tdGroups(series), vis=groups.filter(g=>!off.has(g.fk)), t=iso(today()), multi=series.length>1;
+  const P='margin:0 0 4pt', grey='color:#8a8a8a';
+  let h=`<p style="${P};font-size:12pt"><b>Offene To-dos – Stand ${esc(fmtY2(t))}</b></p>`;
+  if(series.length) h+=`<p style="${P};${grey}">${W.name?esc(W.name)+' · ':''}${series.map(s=>esc(s.title||'Ohne Titel')).join(', ')}</p>`;
+  if(!vis.length) h+=`<p style="${P}">Keine offenen To-dos.</p>`;
+  for(const g of vis){ const head=g.none?'Ohne Owner':[g.firm,g.owner].filter(Boolean).join(', ');
+    h+=`<p style="margin:12pt 0 3pt"><b>${esc(head)}</b></p><ul style="margin-top:0">`+g.items.map(it=>{ const over=it.due&&it.due<t;
+      return `<li>${it.topic?esc(it.topic)+': ':''}${esc(it.action)}${it.due?` · <span${over?' style="color:#c00000;font-weight:bold"':''}>${esc(fmtY2(it.due))}${over?' (überfällig)':''}</span>`:''}${multi?` <span style="${grey}">(${esc(it.series)})</span>`:''}</li>`; }).join('')+'</ul>'; }
+  return {html:`<div style="font-family:Arial,sans-serif;font-size:10pt">${h}</div>`,n:new Set(vis.flatMap(g=>g.items.map(i=>i.sid+i.action+i.due))).size};
+}
 const isAtt=p=>p.att!==false;
-
 const stamp=()=>iso(today());
-
 const fname=s=>String(s||'Protokoll-Board').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()||'Protokoll-Board';

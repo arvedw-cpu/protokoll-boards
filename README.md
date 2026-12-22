@@ -14,8 +14,14 @@ Protokoll-Board und Terminplan als Web-Apps, jeweils mit Desktop- und Handy-Ansi
 `protokoll/` und `terminplan/` öffnen auf dem Handy automatisch die Handy-Ansicht. Mit `?desktop` (z. B. `protokoll/index.html?desktop`) bleibt die Desktop-Ansicht.
 
 ## Aufbau: ein Kern je App
-- `protokoll/core.js`: Daten, Speicher, Erkennung von Owner und Termin, Hervorhebungen und Protokolltext. Beide Ansichten des Protokoll-Boards nutzen diese Datei.
-- `terminplan/core.js`: Datenmodell, Arbeitstage, Feiertage und Ferien, Farben und das Lesen der Aufgaben aus dem Protokoll-Board. Beide Ansichten des Terminplans nutzen diese Datei.
+Beim Protokoll-Board und beim Terminplan ist die **Desktop-Datei die Vorlage**: `protokoll/index.html` und `terminplan/index.html` sind genau die am PC entwickelten Dateien. Nur drei Zeilen im `<head>` kommen dazu (Weiterleitung aufs Handy, App-Symbol).
+- `protokoll/core.js` und `terminplan/core.js` werden **automatisch aus der Desktop-Datei erzeugt**. Sie enthalten die Regeln: Daten, Speicher, Erkennung von Owner und Termin, Absatz-IDs, Protokolltext, To-do-Liste bzw. Arbeitstage, Feiertage, Farben, Rahmenterminplan und das Lesen der Aufgaben aus dem Board. Die Handy-Ansicht (`mobil.html`) nutzt sie.
+- Welche Teile in den Kern gehören, steht in `tools/namen-protokoll.txt` und `tools/namen-terminplan.txt`.
+
+**Neue Desktop-Version übernehmen:**
+1. `Protokoll-Board.html` und/oder `Terminplan.html` auf GitHub in den Hauptordner hochladen („Add file → Upload files“).
+2. Im Hauptordner `npm install --prefix tools` (einmalig) und dann `node tools/aktualisieren.js` ausführen. Das Skript macht aus der hochgeladenen Datei die Desktop-Ansicht und erzeugt den Kern neu.
+3. Neue Bedienelemente (Knöpfe, Dialoge) bekommt die Handy-Ansicht von Hand dazu.
 
 - `ernaehrung/daten.js`: Startdaten der Ernährungs-App – Zutaten mit Nährwerten je 100 g und die Rezepte mit Bausteinen (Varianten) und Zubereitungswegen (Geräte, Zeit, Ort). Rezepte mit `neu: true` gelten als „Neu zum Ausprobieren“, bis sie einmal gegessen oder bewertet wurden; der Wochenplan streut davon einstellbar viele pro Woche ein.
 - `ernaehrung/restaurant.js`: Restaurant-Ratgeber – Regeln fürs Auswärtsessen und je Küche gute Gerichte (mit geschätzten Nährwerten), Bestell-Tipps und Zuckerfallen.

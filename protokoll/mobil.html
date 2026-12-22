@@ -130,6 +130,9 @@ dialog::backdrop{background:#0008}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .bak{display:flex;align-items:center;gap:8px;background:light-dark(#fff4d6,#3a3016);border:1px solid #e0a800;border-radius:10px;padding:5px 5px 5px 12px;font-size:14px;line-height:1.3}
 .bak span{flex:1}.bak button{min-height:38px;padding:0 12px}
+.tdsel{display:flex;flex-direction:column;gap:2px}
+.tdsel>b{font-size:13px;color:var(--mute);font-weight:600}
+.tdsel .n{color:var(--mute);font-size:13px}
 </style>
 </head>
 <body>
@@ -177,7 +180,7 @@ async function upsertProject(w){
   await KV.set('pb:projects',PROJ);
 }
 async function flush(){
-  clearTimeout(saveT); saveT=null; if(!W) return; W.updated=new Date().toISOString();
+  clearTimeout(saveT); saveT=null; if(!W) return; W.series.forEach(ensureIds); W.updated=new Date().toISOString();
   try{ await KV.set('pb:w:'+W.id,JSON.parse(JSON.stringify(W))); await upsertProject(W); await KV.set('pb:lastp',W.id); if(BC) BC.postMessage({id:W.id,tab:TAB}); $('#hSaved').textContent=stampTxt(); }
   catch(e){ $('#hSaved').textContent='Speichern fehlgeschlagen'; toast('Speichern fehlgeschlagen. Bitte über ⋯ eine Sicherung speichern.'); }
 }
@@ -229,7 +232,7 @@ const cardsOf=r=>r.cards.map(id=>B.cards[id]).filter(Boolean);
 function owners(){ return [...new Set([...B.people.map(disp),...allCards().map(c=>c.owner)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de')); }
 function match(c){
   const q=F.q.trim().toLowerCase(), t=today();
-  if(q&&!plain(c.text).toLowerCase().includes(q)&&!(c.owner||'').toLowerCase().includes(q)) return false;
+  if(q&&!plain(c.text).toLowerCase().includes(q)&&!pidTxt(B,c).toLowerCase().includes(q)&&!(c.owner||'').toLowerCase().includes(q)) return false;
   if(F.v==='open'&&c.done) return false;
   if(F.v==='over'&&dueState(c)!=='over') return false;
   if(F.v==='week'){ const d=fromIso(c.due); if(c.done||!d||d>addD(t,7)) return false; }
@@ -299,7 +302,7 @@ $('#sdate').onchange=e=>{ if(!e.target.value) return; mutate(()=>{ B.date=e.targ
 /* ---------- Karten ---------- */
 const rubOptions=sel=>rubs().map(r=>`<option value="${esc(r.id)}" ${r.id===sel?'selected':''}>${esc(r.name)}</option>`).join('');
 const serOptions=()=>W.series.filter(s=>s!==B).map(s=>`<option value="${esc(s.id)}">${esc(s.title||'Ohne Titel')}</option>`).join('');
-function autoInfo(c){ const p=parse(c.text), b=[p.topic?`Thema: <b>${esc(p.topic)}</b>`:'Kein Thema – mit „Thema:“ beginnen'];
+function autoInfo(c){ ensureIds(B); const p=parse(c.text), b=[`Absatz-ID <b>${pidTxt(B,c)}</b>`,p.topic?`Thema: <b>${esc(p.topic)}</b>`:'Kein Thema – mit „Thema:“ beginnen'];
   if(p.info){ b.push('<b>Nur Info</b> – kein Owner, kein Termin'); return b.join(' · '); }
   if(c.owner) b.push(c.ownerAuto?'Owner aus dem Text':'Owner von Hand'); if(c.due) b.push(c.dueAuto?'Termin aus dem Text':'Termin von Hand'); return b.join(' · '); }
 /* Textmarker wie am Desktop: Text auswählen, Farbe tippen */
@@ -448,6 +451,7 @@ ${TERM<0?`<details class="set"><summary>Kopf, Schluss und Optionen</summary><div
 <label>Schluss<textarea data-h="closing" rows="2" placeholder="z. B. Viele Grüße">${esc(h.closing||'')}</textarea></label>
 <label class="tg"><input type="checkbox" data-h="done" ${h.done!==false?'checked':''}> Erledigte Next Steps aufführen</label>
 <label class="tg"><input type="checkbox" data-h="refs" ${h.refs!==false?'checked':''}> Absatznummern und Verweise (→ N)</label>
+<label class="tg"><input type="checkbox" data-h="ids" ${h.ids!==false?'checked':''}> Feste Absatz-ID am Absatzende [ID037]</label>
 <label class="tg"><input type="checkbox" data-h="cutDate" ${h.cutDate!==false?'checked':''}> Next Steps: Termin aus der Action weglassen</label>
 <label class="tg"><input type="checkbox" data-h="cutOwner" ${h.cutOwner!==false?'checked':''}> Next Steps: Owner aus der Action weglassen</label></div></details>`:'<p class="hint">Abgelegtes Protokoll eines früheren Termins (nur lesen).</p>'}
 <div class="paper" id="paper">${curHTML()}</div>`;
@@ -465,6 +469,32 @@ const WORDCSS='body{font-family:Arial,sans-serif;font-size:10pt}';
 main.addEventListener('input',e=>{ const t=e.target;
   if(t.id==='eSubj'&&TERM<0){ B.head.subject=t.value; save(); return; }
   const k=t.dataset.h; if(!k) return; B.head[k]=t.type==='checkbox'?t.checked:t.value; save(); $('#paper').innerHTML=protocolHTML(); });
+
+/* ---------- To-do-Liste nach Owner (wie am Desktop): nur Ansicht/Kopie, nichts wird geändert ---------- */
+function todoSheet(){
+  const subj=`Offene To-dos${W.name?' – '+W.name:''} – Stand ${fmtY2(iso(today()))}`;
+  const sel=()=>{ const o=tdOff(); return {o,series:W.series.filter(x=>!o.s.has(x.id))}; };
+  const draw=()=>{ const {o,series}=sel(), {firms}=tdGroups(series), r=tdHTML(series,o.f), cnt=x=>new Set(tdItems(x).map(i=>i.action+i.due)).size;
+    return `<p class="hint" style="margin:0">Offene To-dos (nicht erledigt, ohne „Nur Info“), zum Einfügen in eine E-Mail. Hier wird nichts geändert.</p>
+${W.series.length>1?`<div class="tdsel"><b>Reihen</b>${W.series.map(x=>`<label class="tg"><input type="checkbox" data-ts="${esc(x.id)}" ${o.s.has(x.id)?'':'checked'}> ${esc(x.title||'Ohne Titel')} <span class="n">(${cnt(x)})</span></label>`).join('')}</div>`:''}
+${firms.length>1?`<div class="tdsel"><b>Firmen</b>${firms.map(f=>`<label class="tg"><input type="checkbox" data-tf="${esc(f.fk)}" ${o.f.has(f.fk)?'':'checked'}> ${esc(f.label)}</label>`).join('')}</div>`:''}
+<label>Betreff<input id="tdSubj" value="${esc(subj)}"></label>
+<div class="btns"><button id="tdCS">Betreff kopieren</button><button class="pri" id="tdCopy">Liste kopieren</button><button id="tdMail">Als E-Mail</button></div>
+<p class="hint" style="margin:0">${r.n} offene${r.n===1?'s To-do':' To-dos'}</p>
+<div class="paper">${r.html}</div>`; };
+  const b=sheet('To-do-Liste nach Owner',draw(),null,'Schließen');
+  const txt=()=>{ const {o,series}=sel(), d=document.createElement('div'); d.innerHTML=tdHTML(series,o.f).html; d.style.cssText='position:fixed;left:-9999px;top:0'; document.body.append(d); const t=d.innerText; d.remove(); return t; };
+  b.onchange=e=>{ const t=e.target, o=tdOff();
+    if(t.dataset.ts!=null){ t.checked?o.s.delete(t.dataset.ts):o.s.add(t.dataset.ts); } else if(t.dataset.tf!=null){ t.checked?o.f.delete(t.dataset.tf):o.f.add(t.dataset.tf); } else return;
+    tdSave(o); const keep=$('#tdSubj').value; b.innerHTML=draw(); $('#tdSubj').value=keep; };
+  b.onclick=async e=>{
+    if(e.target.id==='tdCS'){ let ok=false; try{ await navigator.clipboard.writeText($('#tdSubj').value.trim()); ok=true; }catch(_){} toast(ok?'Betreff kopiert.':'Kopieren war nicht möglich.'); }
+    if(e.target.id==='tdCopy'){ const {o,series}=sel(), html=tdHTML(series,o.f).html, t=txt(); let ok=false;
+      try{ await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([t],{type:'text/plain'})})]); ok=true; }catch(_){ try{ await navigator.clipboard.writeText(t); ok=true; }catch(__){} }
+      toast(ok?'Liste kopiert – in die E-Mail einfügen.':'Kopieren war nicht möglich.'); }
+    if(e.target.id==='tdMail') location.href='mailto:?subject='+encodeURIComponent($('#tdSubj').value.trim())+'&body='+encodeURIComponent(txt());
+  };
+}
 
 /* ---------- Erinnerung an die Sicherung ----------
    Auf dem iPhone darf eine Web-App nicht selbst in iCloud schreiben. Deshalb: Hinweis, wenn seit der letzten Sicherung
@@ -541,6 +571,7 @@ $('#bProj').onclick=async()=>{ await flush(); PROJ=(await KV.get('pb:projects'))
     {label:'Projekt löschen …',danger:true,fn:deleteProject}]); };
 $('#bMore').onclick=()=>menu('Menü',[{label:bakLabel(),fn:()=>backup()},{label:'Sicherung laden …',fn:()=>$('#fileIn').click()},'-',
   {label:(document.body.classList.contains('nomarks')?'○':'✓')+' Neue und geänderte Karten markieren',fn:()=>{ const off=!document.body.classList.contains('nomarks'); document.body.classList.toggle('nomarks',off); pref('marks',off?'0':'1'); }},'-',
+  {label:'To-do-Liste nach Owner …',fn:todoSheet},'-',
   {label:'Terminplan öffnen',fn:()=>{ location.href='../terminplan/mobil.html'; }},{label:'Desktop-Ansicht',fn:()=>{ location.href='index.html?desktop#projekt='+encodeURIComponent(W.id); }},{label:'Startseite',fn:()=>{ location.href='../'; }}]);
 if(pref('marks')==='0') document.body.classList.add('nomarks');
 

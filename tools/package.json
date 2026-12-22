@@ -1,0 +1,7 @@
+{
+  "name": "protokoll-boards-tools",
+  "private": true,
+  "description": "Übernimmt neue Desktop-Dateien und erzeugt daraus den gemeinsamen Kern der Handy-Ansichten.",
+  "scripts": { "aktualisieren": "node aktualisieren.js" },
+  "devDependencies": { "acorn": "^8.14.0", "acorn-walk": "^8.3.4" }
+}
