@@ -575,7 +575,7 @@ function buildAxis(){
     const zone = i===0?'vw':(i<=4?'ep':'vs'), w = zone==='vs'?WD*T/2:WD*T;
     const W={i,zone,start:addDays(m0,7*i),x,w,dw:w/WD,daily:zone!=='vs'};
     weeks.push(W);
-    for(const d of (W.daily?[...Array(WD).keys()]:[0,3])) points.push({x:x+d*W.dw,date:addDays(W.start,d)});   // Rasterpunkte (Tagesbeginn)
+    for(const d of [...Array(WD).keys()]) points.push({x:x+d*W.dw,date:addDays(W.start,d)});   // Rasterpunkte (Tagesbeginn), auch in der Vorausschau tagesgenau
     x+=w;
   }
   points.push({x,date:addDays(m0,13*7),end:true});
@@ -620,7 +620,7 @@ function dateAtX(x){
 }
 const nearestPoint = x => axis.points.reduce((b,p)=>Math.abs(p.x-x)<Math.abs(b.x-x)?p:b);
 function pointIndexAtOrLeft(x){ let k=0; axis.points.forEach((p,i)=>{ if(!p.end && p.x<=x+0.01) k=i; }); return k; }
-/* In der Vorausschau auf Wochenbeginn (Mo) oder Wochenmitte (Do) einrasten */
+/* In der Vorausschau auf Wochenbeginn (Mo) oder Wochenmitte (Do) einrasten – nur noch für das Ablegen von Aufgaben aus dem Board und neue Meilensteine per Klick */
 function snapVS(d){
   if(axis.frame) return d;
   if(weekIdx(d)<5) return d;
@@ -1146,11 +1146,13 @@ function onMove(e){
     if(slot){ it[V.sk]=slot.sec.id; if(slot.kind==='add'){ it[V.rk]=slot.sec.rows; slot.sec.rows++; } else it[V.rk]=slot.r; }
   }else if(d.mode==='move'){
     if(!it.lock){   // gesperrte Termine: nur in eine andere Zeile, Termine bleiben
-      const delta=wdBetween(d.gp,dateAtX(p.x));
-      if(it.type==='milestone'){
-        it.date=iso(snapVS(addWd(D(d.orig.date),delta)));
+      const delta=wdBetween(d.gp,dateAtX(p.x));   // tagesgenau, auch in der Vorausschau
+      if(!axis.frame&&delta===0){   // nur senkrecht verschoben: Termine bleiben exakt wie vorher
+        if(it.type==='milestone') it.date=d.orig.date; else { it.start=d.orig.start; it.end=d.orig.end; }
+      }else if(it.type==='milestone'){
+        it.date=iso(axis.frame?snapVS(addWd(D(d.orig.date),delta)):addWd(D(d.orig.date),delta));
       }else{
-        let s=snapVS(addWd(D(d.orig.start),delta));
+        let s=axis.frame?snapVS(addWd(D(d.orig.start),delta)):addWd(D(d.orig.start),delta);
         if(axis.frame && dow(D(d.orig.start))===0) s=nearMonday(s);    // Rahmenplan: Wochenbalken rasten am Montag ein
         it.start=iso(s); it.end=iso(addWd(s,wdBetween(D(d.orig.start),D(d.orig.end))));
       }
@@ -1242,7 +1244,7 @@ function onUp(e){
   }else if(dbl){
     snap();
     const sec=secById(d.sec); let row=d.r; if(row==='new'){ row=sec.rows; sec.rows++; }
-    const it=newItem(sec,row,{type:'milestone',date:iso(snapVS(dateAtX(d.p0.x)))});
+    const it=newItem(sec,row,{type:'milestone',date:iso(dateAtX(d.p0.x))});
     data.items.push(it); ui.sel=it.id; commit(); useView(v); editLabel(it.id,true);
   }else if(d.r==='new'){
     snap(); secById(d.sec).rows++; ui.sel=null; commit();
