@@ -20,6 +20,7 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
   input,select,textarea{font:inherit;font-size:13px;padding:3px 6px;border:1px solid #cfd5dd;border-radius:4px;background:#fff;color:var(--txt)}
   .btn{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #cfd5dd;border-radius:4px;background:#fff;cursor:pointer;color:var(--txt)}
   .btn:hover{background:#f2f4f7}
+  .btn.on{background:#e8f0fe;border-color:#1565C0;color:#0d47a1}
   .btn:disabled{opacity:.4;cursor:default}
   .btn.danger{color:#b42318;border-color:#f0c2bd}
   .sep{width:1px;height:22px;background:var(--line)}
@@ -31,6 +32,10 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
   .foot{margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
   #scroller{flex:1;min-width:0;overflow:auto;padding:0 12px 24px}
   #head{position:sticky;top:0;z-index:2;background:#fff}
+  #lgBar{position:sticky;top:0;z-index:3;background:#fff;padding:6px 2px 6px;font-size:12px;border-bottom:1px solid var(--line)}
+  #lgBar .lg{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:1px 0}
+  #lgBar .lg span{display:inline-flex;align-items:center;gap:5px}
+  #lgBar .lg i{display:inline-block;width:14px;height:10px;border:1px solid #9aa3ad;border-radius:2px}
   #body{position:relative}
   svg{display:block}
   svg text{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none}
@@ -152,6 +157,7 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
     #main{display:block}
     #scroller{overflow:visible;padding:0}
     #head{position:static}
+    #lgBar{display:none !important}
     #head svg,#body svg{width:100%;height:auto}
     #printHead{display:block;font-size:12px;margin-bottom:6px}
     #printHead h2{font-size:17px;margin:0 0 2px}
@@ -183,6 +189,7 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
   <button class="btn" id="btnUndo" title="Rückgängig (Strg+Z)">↶</button>
   <button class="btn" id="btnRedo" title="Wiederholen (Strg+Y)">↷</button>
   <span class="sep"></span>
+  <button class="btn" id="btnLeg" title="Legende über der Zeitskala ein-/ausblenden">Legende</button>
   <button class="btn" id="btnPrint" title="Drucken oder als PDF speichern (A3 quer)">Drucken</button>
   <button class="btn" id="btnPng" title="Plan als Bild speichern, z. B. für E-Mails">Bild (PNG)</button>
   <button class="btn" id="btnAuto" title="Automatische Sicherung in einen Ordner">Auto-Sicherung</button>
@@ -193,6 +200,7 @@ if(!/[?&]desktop\b/.test(location.search)&&Math.min(screen.width,screen.height)<
 <div id="main">
   <div id="scroller">
     <div id="wplan">
+      <div id="lgBar" hidden></div>
       <div id="head"></div>
       <div id="body"></div>
     </div>
@@ -1644,7 +1652,7 @@ function render(){
   axis=VW.axis=buildAxis();
   holMap=buildHolidays(axis.m0,addDays(axis.m0,13*7));
   ferMap=buildFerien(axis.m0,addDays(axis.m0,13*7-1));
-  ferLabel(); offLabel(); rahmenLabel();
+  ferLabel(); offLabel(); rahmenLabel(); renderLegendBar();
   let ch=!ui.drag && sortOutVisible();
   const tEl=document.getElementById('title');
   if(document.activeElement!==tEl) tEl.textContent=data.title;
@@ -2188,6 +2196,17 @@ function buildPrintHead(){
     legendRows().map(row=>'<div class="lg lgw">'+row.map(l=>l.k==='fill'?`<span><i style="background:${l.c}"></i>${esc(l.t)}</span>`
       :`<span style="color:${l.c}">${esc(l.t)}</span>`).join('')+'</div>').join('');
 }
+/* Legende auf dem Board über der Zeitskala (ein-/ausblendbar, gilt für alle Projekte in diesem Browser) */
+let showLeg=store.get('tp:legend',false);
+function renderLegendBar(){
+  const bar=document.getElementById('lgBar'), btn=document.getElementById('btnLeg'), rows=showLeg?legendRows():[];
+  btn.classList.toggle('on',showLeg);
+  bar.hidden=!showLeg||!rows.length;
+  bar.innerHTML=bar.hidden?'':rows.map(row=>'<div class="lg">'+row.map(l=>l.k==='fill'?`<span><i style="background:${l.c}"></i>${esc(l.t)}</span>`
+    :`<span style="color:${l.c}">${esc(l.t)}</span>`).join('')+'</div>').join('');
+  document.getElementById('head').style.top=bar.hidden?'0px':bar.offsetHeight+'px';   // Zeitskala bleibt beim Blättern direkt unter der Legende stehen
+}
+document.getElementById('btnLeg').onclick=()=>{ showLeg=!showLeg; store.set('tp:legend',showLeg); renderLegendBar(); };
 function setPrinting(on){ ui.printing=on; if(on){ closeAll(); } render(); }
 window.addEventListener('beforeprint',()=>{ buildPrintHead(); setPrinting(true); });
 window.addEventListener('afterprint',()=>{ document.body.classList.remove('pOnlyW','pOnlyR'); setPrinting(false); });
